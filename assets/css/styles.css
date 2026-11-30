@@ -697,6 +697,16 @@ h1, h2, h3, p { margin: 0; }
 .company-filter-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .company-export-button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border: 1px solid #bcd9ef; border-radius: 4px; background: #f2f9ff; color: var(--blue); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .company-export-button:hover { background: #e6f2fd; }
+/* 未开通当前产业链：导出入口保留可见但提示需开通（点击弹开通服务窗）
+ * 名单页「导出表格」与抽屉页「导出清单」共用同一套锁定态样式 */
+.company-export-button.is-locked,
+.drawer-footer .button.is-locked { border: 1px solid #e2d7bd; background: #fdf8ee; color: #9a7b3d; }
+.company-export-button.is-locked:hover,
+.drawer-footer .button.is-locked:hover { border-color: #d8c69c; background: #faf1de; color: #8a6a2c; }
+.company-export-button.is-locked::after,
+.drawer-footer .button.is-locked::after { content: "需开通"; margin-left: 4px; padding: 1px 4px; border-radius: 3px; background: #f4e6c8; color: #9a7b3d; font-size: 10px; font-weight: 600; }
+/* 联系方式脱敏态：灰蓝字色 + 虚线下划，与完整值（蓝字可悬浮）区分 */
+.cell-contact-value.is-masked { color: #8a9aa8; letter-spacing: 0.2px; cursor: help; }
 .company-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .company-filter-chips[hidden] { display: none; }
 .filter-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border: 1px solid #cfe3f2; border-radius: 12px; background: #f1f8fe; color: #3d6d93; font-size: 11px; }

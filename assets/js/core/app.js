@@ -749,18 +749,14 @@ function getChainScope() {
 }
 
 function chainAllowed(name) {
-  // 能否进入产业链详情页：限免链全员可进；登录用户可预览所有链（折叠态）；收费用户按已开通清单
+  // 能否进入产业链详情页：限免链全员可进；所有登录用户（注册 / 收费）均可进入全部链的折叠预览态。
+  // 收费用户继承注册用户的基础权限，只是对已开通链额外拥有完整查看权（见 hasFullChainAccess），
+  // 不能出现「收费用户反而比注册用户能进的链更少」的情况。
   const normalized = normalizeIndustryName(name);
   if (FREE_CHAIN_NAMES.includes(normalized)) return true;
   const type = getUserType();
   if (type === 'visitor') return false;
-  if (type === 'registered') return true;
-  if (type === 'paid') {
-    // 收费用户按条开通：仅可查看已开通的产业链
-    // 「我的服务」里处于服务中的项目也算已开通
-    return isServiceChainGranted(name) || getUserPurchasedChains().some((chain) => normalizeIndustryName(chain) === normalized);
-  }
-  return false;
+  return type === 'registered' || type === 'paid';
 }
 
 // 完整查看权限（可展开细分环节、看企业清单/详情、产业分析）：限免链全员完整，其余仅收费用户已开通的链
@@ -807,14 +803,22 @@ function enterChainDetail(name, displayName) {
   return true;
 }
 
-// 企业清单导出：仅收费用户
-function requireExportPermission() {
-  const type = getUserType();
-  if (type === 'paid') return true;
-  if (type === 'visitor') {
-    window.WuduAuth?.openLogin('企业清单导出为收费用户专属功能，请先登录。');
+// 企业清单导出权限：与完整联系方式同一口径——必须「已购买服务」。
+// 依据 PRD 4.2 权限矩阵，游客 / 注册用户的「导出企业清单」均为不可用；
+// 限免链只是免开通，未购买的用户在其中同样不可导出。
+function canExportCompanyList(chainName) {
+  return canViewFullContact(chainName || currentIndustry);
+}
+
+// 企业清单导出：需已购买当前产业链的服务
+function requireExportPermission(chainName) {
+  const name = chainName || currentIndustry;
+  if (canExportCompanyList(name)) return true;
+  const label = `「${name || '当前产业链'}」企业清单导出`;
+  if (getUserType() === 'visitor') {
+    window.WuduAuth?.openLogin(`${label}为开通用户专属功能，请先登录。`);
   } else {
-    window.WuduAuth?.openUpgrade('企业清单导出为收费用户专属功能，开通服务或联系客服后使用。');
+    window.WuduAuth?.openUpgrade(`${label}为开通该产业链后可用，开通后同时可查看完整联系方式。`, name);
   }
   return false;
 }
@@ -2123,19 +2127,58 @@ function renderPopoverTrigger(label, title, items = []) {
   return `<span class="cell-popover-trigger" tabindex="0" data-popover-title="${escapeHtml(title)}" data-popover-items="${data}">${label}</span>`;
 }
 
-function renderContactCell(values = []) {
+/* ===================== 联系方式脱敏 =====================
+ * 未购买（无完整查看权限）时电话 / 邮箱脱敏展示：
+ *   手机号 138****8888（前 3 后 4）、座机 0755-****12（区号 + 后 2 位）、
+ *   邮箱 c****@domain.com（首字符 + 域名）。
+ * 限免链或已开通该链（hasFullChainAccess）时展示完整值。 */
+function maskPhone(value) {
+  const text = String(value || '');
+  if (!text) return text;
+  if (text.includes('-')) {
+    const [area, ...rest] = text.split('-');
+    const tail = rest.join('').replace(/\s/g, '');
+    if (tail.length <= 2) return `${area}-${'*'.repeat(Math.max(2, tail.length))}`;
+    return `${area}-${'*'.repeat(Math.max(4, tail.length - 2))}${tail.slice(-2)}`;
+  }
+  const digits = text.replace(/\s/g, '');
+  if (digits.length >= 7) return `${digits.slice(0, 3)}${'*'.repeat(digits.length - 7)}${digits.slice(-4)}`;
+  if (digits.length > 2) return `${digits.slice(0, 1)}${'*'.repeat(digits.length - 1)}`;
+  return digits;
+}
+
+function maskEmail(value) {
+  const text = String(value || '');
+  const at = text.indexOf('@');
+  if (at <= 0) return text;
+  const local = text.slice(0, at);
+  const domain = text.slice(at);
+  return `${local.slice(0, 1)}${'*'.repeat(Math.max(4, local.length - 1))}${domain}`;
+}
+
+// 完整联系方式可见性：必须「已购买服务」，即收费用户且对当前产业链拥有完整查看权限。
+// 未购买的用户（游客、注册用户）在任何产业链内——包括限免链——一律脱敏展示；
+// 限免链只是免开通，不等于免脱敏。
+function canViewFullContact(chainName) {
+  return getUserType() === 'paid' && hasFullChainAccess(chainName || currentIndustry);
+}
+
+function renderContactCell(values = [], options = {}) {
   if (!values.length) return '<span class="cell-empty">—</span>';
-  const first = escapeHtml(values[0]);
-  const hasMore = values.length > 1;
+  const masked = options.masked === true;
+  const shown = masked ? values.map((value) => (value.includes('@') ? maskEmail(value) : maskPhone(value))) : values;
+  // 脱敏态不提供「全部 N 条」浮窗，避免从浮窗里漏出完整值
+  const first = escapeHtml(shown[0]);
+  const hasMore = !masked && shown.length > 1;
   const kind = values.some((value) => value.includes('@')) ? '邮箱' : '电话';
   const attrs = hasMore
-    ? ` tabindex="0" data-popover-title="全部${kind}" data-popover-items="${values.map((value) => escapeHtml(value)).join('|')}"`
+    ? ` tabindex="0" data-popover-title="全部${kind}" data-popover-items="${shown.map((value) => escapeHtml(value)).join('|')}"`
     : '';
   const firstHtml = hasMore
     ? `<span class="cell-popover-trigger" title="${first}"${attrs}>${first}</span>`
-    : `<span class="cell-contact-value" title="${first}">${first}</span>`;
+    : `<span class="cell-contact-value${masked ? ' is-masked' : ''}" title="${first}">${first}</span>`;
   const moreHtml = hasMore
-    ? `<button type="button" class="cell-more cell-popover-trigger"${attrs}>+${values.length - 1}</button>`
+    ? `<button type="button" class="cell-more cell-popover-trigger"${attrs}>+${shown.length - 1}</button>`
     : '';
   return `<div class="cell-contact">${firstHtml}${moreHtml}</div>`;
 }
@@ -2856,6 +2899,8 @@ const COMPANY_LIST_PAGE_SIZE = 20;
 function renderCompanyList(profile = getProfile()) {
   const list = $('#onchainCompanyList');
   if (!list) return;
+  // 未购买服务（无完整查看权限）时联系方式脱敏展示
+  const maskedContact = !canViewFullContact();
   renderCompanyFilterBar('list');
   syncCompanyFilterTriggers('list');
   renderCompanyFilterChips('list');
@@ -2889,12 +2934,13 @@ function renderCompanyList(profile = getProfile()) {
       company.listed === '是' ? '<span class="table-tag listed">已上市</span>' : '',
       company.stockCode ? `<span class="table-tag code">${escapeHtml(company.stockCode)}</span>` : ''
     ].join('');
-    return `<tr><td class="cell-index">${String(pageStart + index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-company-key="${escapeHtml(company.displayName || company.name)}" title="查看企业详情">${escapeHtml(company.displayName || company.name)}</button><div class="company-name-tags">${statusTags}</div></td><td class="cell-center">${renderPopoverTrigger(`${nodes.length} 个`, '关联产业链节点', nodes)}</td><td><div class="table-honor">${honorChips.join('') || '<span class="cell-empty">—</span>'}</div></td><td>${renderContactCell(company.phones || [])}</td><td>${renderContactCell(company.emails || [])}</td><td class="cell-date">${escapeHtml(company.registeredDate || '—')}</td><td class="cell-legal">${escapeHtml(company.legalPerson || '—')}</td><td class="cell-capital">${escapeHtml(company.registeredCapital || '—')}</td><td class="cell-region" title="${escapeHtml(company.province || '')}">${escapeHtml(company.province || '—')}</td><td class="cell-region" title="${escapeHtml(company.city || '')}">${escapeHtml(company.city || '—')}</td><td class="cell-region" title="${escapeHtml(company.district || '')}">${escapeHtml(company.district || '—')}</td></tr>`;
+    return `<tr><td class="cell-index">${String(pageStart + index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-company-key="${escapeHtml(company.displayName || company.name)}" title="查看企业详情">${escapeHtml(company.displayName || company.name)}</button><div class="company-name-tags">${statusTags}</div></td><td class="cell-center">${renderPopoverTrigger(`${nodes.length} 个`, '关联产业链节点', nodes)}</td><td><div class="table-honor">${honorChips.join('') || '<span class="cell-empty">—</span>'}</div></td><td>${renderContactCell(company.phones || [], { masked: maskedContact })}</td><td>${renderContactCell(company.emails || [], { masked: maskedContact })}</td><td class="cell-date">${escapeHtml(company.registeredDate || '—')}</td><td class="cell-legal">${escapeHtml(company.legalPerson || '—')}</td><td class="cell-capital">${escapeHtml(company.registeredCapital || '—')}</td><td class="cell-region" title="${escapeHtml(company.province || '')}">${escapeHtml(company.province || '—')}</td><td class="cell-region" title="${escapeHtml(company.city || '')}">${escapeHtml(company.city || '—')}</td><td class="cell-region" title="${escapeHtml(company.district || '')}">${escapeHtml(company.district || '—')}</td></tr>`;
   }).join('');
   const pagerHtml = pageCount > 1
     ? `<div class="company-list-pager search-result-pager"><button class="pager-button" type="button" data-list-pager="prev" aria-label="上一页" ${companyListPage === 0 ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button><span class="pager-info">第 <b class="pager-current">${companyListPage + 1}</b> / ${pageCount} 页 · 共 ${rows.length.toLocaleString('zh-CN')} 家</span><button class="pager-button next" type="button" data-list-pager="next" aria-label="下一页" ${companyListPage === pageCount - 1 ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button></div>`
     : '';
   list.innerHTML = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>${pagerHtml}`;
+  window.WuduSyncExportEntryState?.();
   if (pageCount > 1) {
     const goToPage = (page) => {
       companyListPage = Math.min(Math.max(page, 0), pageCount - 1);
@@ -2907,28 +2953,62 @@ function renderCompanyList(profile = getProfile()) {
   }
 }
 
-function csvCell(value) {
-  const text = String(value ?? '').replace(/\r?\n/g, ' ');
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+/* 导出入口状态：无导出权限时按钮显示「需开通」提示，点击弹开通服务窗
+ * 判定与 requireExportPermission 同一口径（收费用户 + 完整查看权限） */
+function syncExportEntryState() {
+  const locked = !canExportCompanyList();
+  ['#exportCompanyTable', '#drawerExportButton'].forEach((selector) => {
+    const btn = $(selector);
+    if (!btn) return;
+    btn.classList.toggle('is-locked', locked);
+    btn.setAttribute('title', locked ? '开通当前产业链后可导出完整联系方式的企业清单' : '按当前筛选结果导出企业清单');
+  });
 }
+window.WuduSyncExportEntryState = syncExportEntryState;
 
-function exportCompanyTable() {
+// 企业清单导出：按当前筛选结果生成 Excel；抽屉（环节内）与名单页各自取自己的数据源
+function exportCompanyTable(scope = 'list') {
   if (!requireExportPermission()) return;
-  const profile = getProfile();
-  if (!profile) {
-    showToast('当前产业链暂无可导出的企业清单');
+  if (!window.WuduXlsx) {
+    showToast('导出组件未加载，请刷新页面后重试');
     return;
   }
-  const { rows } = buildCompanyTableRows(profile);
+  const isDrawer = scope === 'drawer';
+  let rows = [];
+  let sheetName = '上链企业清单';
+  let fileLabel = '';
+  if (isDrawer) {
+    if (!currentNode) {
+      showToast('请先打开一个产业环节再导出');
+      return;
+    }
+    const records = getDrawerNodeRecords().filter((company) => companyMatchesCompanyFilters(company, 'drawer'));
+    const nodeMap = new Map();
+    nodeCompanies.forEach((item) => {
+      if (!nodeMap.has(item.name)) nodeMap.set(item.name, new Set());
+      nodeMap.get(item.name).add(item.node);
+    });
+    rows = records.map((company) => ({ company, nodes: [...(nodeMap.get(company.name) || new Set([company.node]))] }));
+    sheetName = currentNode.name.slice(0, 28);
+    fileLabel = currentNode.name;
+  } else {
+    const profile = getProfile();
+    if (!profile) {
+      showToast('当前产业链暂无可导出的企业清单');
+      return;
+    }
+    rows = buildCompanyTableRows(profile).rows;
+    sheetName = profile.title.slice(0, 28);
+    fileLabel = profile.title;
+  }
   if (!rows.length) {
     showToast('当前筛选条件下暂无可导出的企业');
     return;
   }
   const header = ['序号', '企业名称', '企业标签', '关联产业链节点', '企业荣誉', '联系电话', '联系邮箱', '成立日期', '法定代表人', '注册资本', '省份', '城市', '区县', '注册地址'];
-  const lines = [header.map(csvCell).join(',')];
-  rows.forEach(({ company, nodes }, index) => {
+  const data = rows.map(({ company, nodes }, index) => {
     const companyTags = [company.operatingStatus || '在营', company.listed === '是' ? '已上市' : '未上市', company.stockCode || ''].filter(Boolean).join('、');
-    lines.push([
+    return [
       index + 1,
       company.displayName || company.name,
       companyTags,
@@ -2943,19 +3023,16 @@ function exportCompanyTable() {
       company.city || '',
       company.district || '',
       company.registeredAddress || ''
-    ].map(csvCell).join(','));
+    ];
   });
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-  const blob = new Blob([`\ufeff${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `上链企业清单-${profile.title}-${stamp}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  window.WuduXlsx.download(`上链企业清单-${fileLabel}-${stamp}.xlsx`, {
+    name: sheetName || '上链企业清单',
+    header,
+    rows: data,
+    widths: [6, 30, 18, 26, 22, 18, 26, 12, 12, 14, 12, 12, 12, 36]
+  });
   showToast(`已导出 ${rows.length} 家企业清单`);
 }
 
@@ -3544,6 +3621,7 @@ function openDrawer(nodeName, subpath = '') {
 
 // 侧边栏企业清单：与「上链企业清单」表格同一套展现规范（序号/名称/状态/关联节点/荣誉/电话/邮箱/成立日期/法人/注册资本/省市区）
 function renderDrawerCompanyRow(company, index, nodeNames) {
+  const maskedContact = !canViewFullContact();
   const honors = company.honors || [];
   // 单元格只展示一行：首个荣誉 + 剩余数量，全部内容见浮窗
   const honorChips = honors.slice(0, 1).map((honor) => `<span class="honor-chip" title="${escapeHtml(honor)}">${escapeHtml(honor)}</span>`);
@@ -3553,7 +3631,7 @@ function renderDrawerCompanyRow(company, index, nodeNames) {
     company.listed === '是' ? '<span class="table-tag listed">已上市</span>' : '',
     company.stockCode ? `<span class="table-tag code">${escapeHtml(company.stockCode)}</span>` : ''
   ].join('');
-  return `<tr><td class="cell-index">${String(index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-company-key="${escapeHtml(company.displayName || company.name)}" title="查看企业详情">${escapeHtml(company.displayName || company.name)}</button><div class="company-name-tags">${statusTags}</div></td><td class="cell-center">${renderPopoverTrigger(`${nodeNames.length} 个`, '关联产业链节点', nodeNames)}</td><td><div class="table-honor">${honorChips.join('') || '<span class="cell-empty">—</span>'}</div></td><td>${renderContactCell(company.phones || [])}</td><td>${renderContactCell(company.emails || [])}</td><td class="cell-date">${escapeHtml(company.registeredDate || '—')}</td><td class="cell-legal">${escapeHtml(company.legalPerson || '—')}</td><td class="cell-capital">${escapeHtml(company.registeredCapital || '—')}</td><td class="cell-region" title="${escapeHtml(company.province || '')}">${escapeHtml(company.province || '—')}</td><td class="cell-region" title="${escapeHtml(company.city || '')}">${escapeHtml(company.city || '—')}</td><td class="cell-region" title="${escapeHtml(company.district || '')}">${escapeHtml(company.district || '—')}</td></tr>`;
+  return `<tr><td class="cell-index">${String(index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-company-key="${escapeHtml(company.displayName || company.name)}" title="查看企业详情">${escapeHtml(company.displayName || company.name)}</button><div class="company-name-tags">${statusTags}</div></td><td class="cell-center">${renderPopoverTrigger(`${nodeNames.length} 个`, '关联产业链节点', nodeNames)}</td><td><div class="table-honor">${honorChips.join('') || '<span class="cell-empty">—</span>'}</div></td><td>${renderContactCell(company.phones || [], { masked: maskedContact })}</td><td>${renderContactCell(company.emails || [], { masked: maskedContact })}</td><td class="cell-date">${escapeHtml(company.registeredDate || '—')}</td><td class="cell-legal">${escapeHtml(company.legalPerson || '—')}</td><td class="cell-capital">${escapeHtml(company.registeredCapital || '—')}</td><td class="cell-region" title="${escapeHtml(company.province || '')}">${escapeHtml(company.province || '—')}</td><td class="cell-region" title="${escapeHtml(company.city || '')}">${escapeHtml(company.city || '—')}</td><td class="cell-region" title="${escapeHtml(company.district || '')}">${escapeHtml(company.district || '—')}</td></tr>`;
 }
 
 function renderDrawerCompanies() {
@@ -3575,6 +3653,7 @@ function renderDrawerCompanies() {
   const head = `<thead><tr><th class="col-index">序号</th><th class="col-company">企业名称</th><th class="col-nodes">关联节点</th><th class="col-honor">企业荣誉</th><th class="col-phone">联系电话</th><th class="col-email">联系邮箱</th><th class="col-date">成立日期</th><th class="col-legal">法定代表人</th><th class="col-capital">注册资本</th><th class="col-region">省份</th><th class="col-region">城市</th><th class="col-region">区县</th></tr></thead>`;
   const body = list.map((company, index) => renderDrawerCompanyRow(company, index, [...(nodeMap.get(company.name) || new Set())])).join('');
   $('#drawerCompanyList').innerHTML = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>`;
+  window.WuduSyncExportEntryState?.();
 }
 
 function closeDrawer() {
@@ -4298,10 +4377,7 @@ function init() {
   });
   $('#closeDrawer').addEventListener('click', closeDrawer);
   $('#drawerBackdrop').addEventListener('click', (event) => { if (event.target === $('#drawerBackdrop')) closeDrawer(); });
-  $('#drawerExportButton').addEventListener('click', () => {
-    if (!requireExportPermission()) return;
-    showToast('企业清单导出任务已创建');
-  });
+  $('#drawerExportButton').addEventListener('click', () => exportCompanyTable('drawer'));
   ['#drawerCompanyList', '#onchainCompanyList'].forEach((selector) => {
     $(selector)?.addEventListener('click', (event) => {
       const nameLink = event.target.closest('[data-company-key]');
@@ -4375,7 +4451,8 @@ function init() {
   enableGraphPan();
   initCellPopovers();
   initCompanyFilters();
-  $('#exportCompanyTable')?.addEventListener('click', exportCompanyTable);
+  $('#exportCompanyTable')?.addEventListener('click', () => exportCompanyTable('list'));
+  syncExportEntryState();
   ['#regionScope'].forEach((selector) => syncAdvancedOptionGroup($(selector)));
   renderConversationList();
   renderActiveConversation();
