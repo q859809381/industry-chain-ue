@@ -1205,6 +1205,10 @@ html, body { overflow-x: hidden; }
 .graph-view-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #6d8294; cursor: pointer; transition: background .16s ease, color .16s ease; }
 .graph-view-tool:hover { background: #eef5fc; color: var(--blue); }
 .graph-view-tool.is-active { background: #e8f1fd; color: var(--blue); }
+.graph-view-tool.is-disabled,
+.graph-view-tool:disabled { background: transparent; color: #c3d0da; cursor: not-allowed; }
+.graph-view-tool.is-disabled:hover,
+.graph-view-tool:disabled:hover { background: transparent; color: #c3d0da; }
 .graph-view-tool .ui-icon { width: 17px; height: 17px; }
 .graph-view-tools-sep { width: 20px; height: 1px; margin: 2px 0; background: #e6edf3; }
 /* 鸟瞰图：画布右下角的缩略导航，可点击/拖动视口框快速定位；展开/收起由工具条按钮控制 */

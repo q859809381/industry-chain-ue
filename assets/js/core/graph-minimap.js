@@ -96,6 +96,8 @@
   function setCollapsed(collapsed) {
     build();
     if (!wrapper) return;
+    // 无可导航内容时按钮不可用，忽略外部调用（如恢复默认视图）以免误判状态
+    if (minimapTool?.disabled && collapsed === false) return;
     wrapper.classList.toggle('is-collapsed', collapsed);
     const label = collapsed ? '展开鸟瞰图' : '收起鸟瞰图';
     if (minimapTool) {
@@ -120,6 +122,8 @@
     const needsScroll = map.scrollWidth > map.clientWidth + 2 || map.scrollHeight > map.clientHeight + 2;
     const empty = map.classList.contains('is-empty-map');
     wrapper.classList.toggle('is-hidden', empty || !needsScroll);
+    // 无内容可导航（空图谱 / 全部环节折叠后无需滚动）时，鸟瞰图按钮置为不可用
+    syncToolAvailability(!empty && needsScroll);
     if (empty || !needsScroll) return;
 
     // 分轴独立缩放比例，用于把主画布坐标映射到鸟瞰图坐标
@@ -127,6 +131,28 @@
     scaleY = STAGE_H / map.scrollHeight;
     renderContent();
     updateViewport();
+  }
+
+  // 鸟瞰图不可用时，工具条按钮禁用并给出说明
+  function syncToolAvailability(available) {
+    if (!minimapTool) return;
+    // 恢复可用时保持原来的展开状态，避免禁用后重新启用变成收起
+    if (available) {
+      minimapTool.disabled = false;
+      minimapTool.classList.remove('is-disabled');
+      minimapTool.removeAttribute('aria-disabled');
+      const collapsed = wrapper.classList.contains('is-collapsed');
+      minimapTool.classList.toggle('is-active', !collapsed);
+      minimapTool.setAttribute('aria-label', collapsed ? '展开鸟瞰图' : '收起鸟瞰图');
+      minimapTool.setAttribute('title', collapsed ? '鸟瞰图' : '收起鸟瞰图');
+      return;
+    }
+    minimapTool.disabled = true;
+    minimapTool.classList.add('is-disabled');
+    minimapTool.setAttribute('aria-disabled', 'true');
+    minimapTool.classList.remove('is-active');
+    minimapTool.setAttribute('aria-label', '暂无可导航内容');
+    minimapTool.setAttribute('title', '当前图谱无需鸟瞰导航');
   }
 
   // 视口框：按当前滚动位置映射到鸟瞰图坐标
