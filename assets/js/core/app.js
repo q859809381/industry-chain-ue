@@ -3504,6 +3504,8 @@ function renderGraph() {
   // 图谱详情的环节搜索高亮在重渲染后保持
   applyGraphNodeHighlight();
   renderAnalysis(profile);
+  // 鸟瞰图需在图谱 DOM 与布局完成后刷新（含全屏尺寸变化）
+  window.requestAnimationFrame(() => window.WuduMinimap?.refresh());
 }
 
 // 让卡片右上角的展开/收起图标与细分环节实际状态保持一致
@@ -3543,6 +3545,8 @@ function syncStageToggle(column) {
   button.setAttribute('aria-expanded', String(anyOpen));
   button.setAttribute('aria-label', `${anyOpen ? '折叠' : '展开'}${stageName}阶段全部细分环节`);
   button.setAttribute('title', anyOpen ? '折叠本阶段全部细分环节' : '展开本阶段全部细分环节');
+  // 折叠会改变图谱实际高度，鸟瞰图需在下一帧按新布局重绘
+  window.requestAnimationFrame(() => window.WuduMinimap?.refresh());
 }
 
 function applyGraphFilters() {
@@ -4218,6 +4222,8 @@ function setGraphFullscreen(isFullscreen) {
   graphBoard.classList.toggle('fullscreen-map', isFullscreen);
   document.body.classList.toggle('fullscreen-open', isFullscreen);
   if (filters && normalSlot && fullscreenSlot) (isFullscreen ? fullscreenSlot : normalSlot).append(filters);
+  // 全屏切换会改变画布可视尺寸，下一帧重算鸟瞰图缩放与视口框
+  window.requestAnimationFrame(() => window.WuduMinimap?.refresh());
 }
 
 function initCellPopovers() {
