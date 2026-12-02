@@ -1395,12 +1395,14 @@ function runGraphSearch() {
   if (!query) { showToast('已展示全部产业链'); return; }
   const chainCount = $$('#chainPickerGroups .search-chain-item').length;
   const nodeCount = $$('#chainPickerGroups .search-node-item').length;
-  const companyCount = $$('#chainPickerGroups .search-company-item').length;
-  if (!chainCount && !nodeCount && !companyCount) { showToast(`未找到与“${query}”匹配的产业链、环节或企业`); return; }
+  if (!chainCount && !nodeCount) {
+    const companyCount = $$('#chainPickerGroups .company-recommend-card').length;
+    showToast(companyCount ? `未找到匹配的产业图谱或环节，已为你推荐 ${companyCount} 家企业` : `未找到与“${query}”匹配的产业图谱或产业环节`);
+    return;
+  }
   const parts = [];
   if (chainCount) parts.push(`图谱 ${chainCount} 条`);
   if (nodeCount) parts.push(`环节 ${nodeCount} 个`);
-  if (companyCount) parts.push(`企业 ${companyCount} 家`);
   showToast(`已找到 ${parts.join(' · ')}`);
 }
 
@@ -1919,6 +1921,118 @@ function bindSearchCompanyBlock(container) {
   });
 }
 
+// 分词推荐热词：整体关键词无命中时，把用户输入拆成若干词，分别匹配产业图谱名与产业环节名，
+// 用命中的图谱名 / 环节名作为可点击的推荐检索词，帮助用户一步步缩小查询范围
+const KEYWORD_SPLIT_STOPWORDS = ['产业', '行业', '领域', '企业', '公司', '相关', '项目', '发展', '的', '和', '与', '及', '、', '，', ',', ' '];
+function splitKeywordSegments(query) {
+  let text = String(query || '').trim().toLowerCase();
+  if (!text) return [];
+  KEYWORD_SPLIT_STOPWORDS.forEach((word) => { text = text.split(word).join('|'); });
+  // 先按分隔符切，再对仍超过 4 个字的连续串做二分切分，保证「量子科技」能拆出「量子」「科技」
+  const rough = text.split('|').map((part) => part.trim()).filter(Boolean);
+  const segments = [];
+  const pushChunk = (chunk) => {
+    if (!chunk) return;
+    if (chunk.length <= 2) { segments.push(chunk); return; }
+    // 3~4 字：前后各取 2 字，覆盖「量子」「科技」这类常见双字词组合
+    if (chunk.length <= 4) {
+      segments.push(chunk.slice(0, 2), chunk.slice(2));
+      return;
+    }
+    for (let i = 0; i < chunk.length; i += 2) segments.push(chunk.slice(i, i + 2));
+  };
+  rough.forEach(pushChunk);
+  return [...new Set(segments.filter((segment) => segment.length >= 2))];
+}
+
+// 用分词结果匹配产业图谱名与产业环节名，返回建议的检索词（去重、按命中次数排序）
+function collectKeywordSuggestions(query, limit = 8) {
+  const segments = splitKeywordSegments(query);
+  if (!segments.length) return [];
+  const chainNames = nationalIndustryEntries.map((entry) => entry.name);
+  const categoryChains = industryCategoryGroups.flatMap((category) => category.chains);
+  const allChainNames = [...new Set([...chainNames, ...categoryChains])];
+  const nodeNames = [];
+  Object.values(industryProfiles).forEach((profile) => {
+    profile.stages.forEach((stage) => {
+      stage.nodes.forEach((node) => {
+        nodeNames.push(node.name);
+        (Array.isArray(node.paths) ? node.paths : []).forEach((path) => nodeNames.push(path.split(' > ').slice(-1)[0]));
+      });
+    });
+  });
+  const counter = new Map();
+  segments.forEach((segment) => {
+    allChainNames.forEach((name) => {
+      if (String(name).toLowerCase().includes(segment)) {
+        const key = `chain|${name}`;
+        const item = counter.get(key) || { value: name, kind: '产业图谱', weight: 0 };
+        item.weight += 2;
+        counter.set(key, item);
+      }
+    });
+    nodeNames.forEach((name) => {
+      if (String(name).toLowerCase().includes(segment)) {
+        const key = `node|${name}`;
+        const item = counter.get(key) || { value: name, kind: '产业环节', weight: 0 };
+        item.weight += 1;
+        counter.set(key, item);
+      }
+    });
+  });
+  return [...counter.values()]
+    .filter((item) => String(item.value).toLowerCase() !== String(query).toLowerCase())
+    // 先产业图谱、后产业环节；同类型内按匹配权重与名称长度排序
+    .sort((a, b) => (a.kind === b.kind ? (b.weight - a.weight || a.value.length - b.value.length) : (a.kind === '产业图谱' ? -1 : 1)))
+    .slice(0, limit);
+}
+
+const SUGGEST_KIND_ICON = { '产业图谱': 'icon-map', '产业环节': 'icon-layers' };
+function renderKeywordSuggestions(query) {
+  const suggestions = collectKeywordSuggestions(query);
+  if (!suggestions.length) return '';
+  const chips = suggestions.map((item) => `<button class="search-suggest-chip" type="button" data-suggest="${escapeHtml(item.value)}" title="${escapeHtml(item.kind)}"><svg class="ui-icon mini"><use href="#${SUGGEST_KIND_ICON[item.kind] || 'icon-search'}"></use></svg><span>${escapeHtml(item.value)}</span></button>`).join('');
+  return `<div class="search-suggest"><div class="search-suggest-head"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg><span>换个关键词试试</span></div><div class="search-suggest-list">${chips}</div></div>`;
+}
+
+function bindKeywordSuggestions(container) {
+  $$('.search-suggest-chip', container).forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const value = chip.dataset.suggest || '';
+      const input = $('#graphSearch');
+      if (!input || !value) return;
+      input.value = value;
+      syncGraphSearchClear();
+      renderChainPicker();
+      runGraphSearch();
+    });
+  });
+}
+
+// 第二步的企业推荐卡片：横排展示名称命中的企业，仅在图谱与环节都无结果时出现
+const COMPANY_RECOMMEND_LIMIT = 5;
+function renderCompanyRecommendCards(hits, query) {
+  if (!hits.length) return '';
+  const cards = hits.slice(0, COMPANY_RECOMMEND_LIMIT).map((hit) => {
+    const { company, assignments } = hit;
+    const chainNames = [...new Set(assignments.map((item) => item.chain))];
+    const chainLabel = chainNames.length > 1 ? `${chainNames[0]} 等 ${chainNames.length} 条链` : (chainNames[0] || '');
+    const nodeLabel = assignments.length > 1 ? `${assignments[0].node} 等 ${assignments.length} 个环节` : (assignments[0]?.node || '');
+    const tags = [company.listed === '是' ? '上市' : '', company.province || ''].filter(Boolean).join(' · ');
+    return `<button class="company-recommend-card" type="button" data-company="${escapeHtml(company.name)}"><span class="company-recommend-name">${highlightChainKeyword(company.name, query)}</span><span class="company-recommend-meta">${chainLabel ? escapeHtml(chainLabel) : '产业链'}</span><span class="company-recommend-meta">${escapeHtml(nodeLabel || '产业环节')}</span>${tags ? `<span class="company-recommend-tag">${escapeHtml(tags)}</span>` : ''}<svg class="ui-icon mini company-recommend-arrow"><use href="#icon-arrow-right"></use></svg></button>`;
+  }).join('');
+  return `<div class="company-recommend"><div class="company-recommend-head"><strong>企业推荐</strong><small>按企业名称匹配</small></div><div class="company-recommend-list">${cards}</div></div>`;
+}
+
+function bindCompanyRecommendCards(container) {
+  $$('.company-recommend-card', container).forEach((button) => {
+    button.addEventListener('click', () => {
+      const record = nodeCompanies.find((company) => company.name === button.dataset.company);
+      openCompanyDetailRecord(record);
+    });
+  });
+}
+
 /* 检索结果二级页：查看某一类型的完整结果列表 */
 const SEARCH_DRILLDOWN_META = {
   chain: { label: '产业图谱', desc: '按产业链名称命中的产业链，点击查看产业图谱', unit: '条' },
@@ -2017,21 +2131,25 @@ function renderChainPicker(profile) {
     const query = getSearchText();
     // 关键词变化后不作停留在二级页
     if (searchDrilldown && searchDrilldown.query !== query) searchDrilldown = null;
+    // 两步检索：第一步只匹配产业图谱（链名）与产业环节；两步都无结果时才在第二步回退到企业检索
     const nodeHits = query ? collectKeywordNodeHits(query) : [];
-    const companyHits = query ? collectKeywordCompanyHits(query) : [];
     const chainHits = query ? groups.flatMap((group) => group.entries) : [];
-    if (query && chainHits.length === 0 && nodeHits.length === 0 && companyHits.length === 0) {
+    const graphStageMatches = chainHits.length > 0 || nodeHits.length > 0;
+    if (query && !graphStageMatches) {
+      // 第二步：图谱与环节均无命中 → 展示空页面，并给出匹配企业卡片推荐（无匹配则不展示）
       const keyword = ($('#graphSearch')?.value || '').trim();
-      groupsContainer.innerHTML = `<div class="chain-picker-empty"><strong>未找到与“${escapeHtml(keyword)}”匹配的产业链、环节或企业</strong><small>请更换关键词重试，或点击搜索框右侧的叉清空关键词查看全部产业链</small></div>`;
+      const companyHits = collectKeywordCompanyHits(query);
+      groupsContainer.innerHTML = `<div class="chain-picker-empty"><strong>未找到与“${escapeHtml(keyword)}”匹配的产业图谱或产业环节</strong>${renderKeywordSuggestions(query)}</div>` + renderCompanyRecommendCards(companyHits, query);
+      bindKeywordSuggestions(groupsContainer);
+      bindCompanyRecommendCards(groupsContainer);
     } else if (query && searchDrilldown) {
       // 二级页：某一类型检索结果的完整列表
       renderSearchDrilldownPage(groupsContainer, query);
     } else if (query) {
-      // 搜索结果三组平铺，每组只显示前几条，「查看全部」进入二级页
-      groupsContainer.innerHTML = `${chainHits.length ? renderSearchChainBlock(chainHits, query) : ''}${nodeHits.length ? renderSearchNodeBlock(nodeHits, query) : ''}${companyHits.length ? renderSearchCompanyBlock(companyHits, query) : ''}`;
+      // 第一步：仅产业图谱 + 产业环节两组平铺，每组默认展示前 5 条，「查看全部」进入二级页
+      groupsContainer.innerHTML = `${chainHits.length ? renderSearchChainBlock(chainHits, query) : ''}${nodeHits.length ? renderSearchNodeBlock(nodeHits, query) : ''}`;
       bindSearchChainBlock(groupsContainer);
       if (nodeHits.length) bindSearchNodeBlock(groupsContainer);
-      if (companyHits.length) bindSearchCompanyBlock(groupsContainer);
       bindSearchMoreLinks(groupsContainer);
     } else {
       groupsContainer.innerHTML = groups.map((group) => {

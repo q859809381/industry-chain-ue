@@ -2265,10 +2265,32 @@ body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height:
 #graphSearch::-webkit-search-cancel-button, #graphSearch::-webkit-search-decoration, #nodeSearchInput::-webkit-search-cancel-button, #nodeSearchInput::-webkit-search-decoration { display: none; }
 .search-box .clear-button[hidden] { display: none; }
 
-/* 搜索无匹配时的空状态提示 */
-.chain-picker-empty { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 320px; padding: 40px 20px; text-align: center; }
+/* 搜索无匹配时的空状态提示：撑满剩余高度，把企业推荐区推到面板底部 */
+.chain-picker-empty { display: grid; place-content: center; justify-items: center; gap: 8px; flex: 1 1 auto; min-height: 300px; padding: 40px 20px; text-align: center; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
-.chain-picker-empty small { color: #93a5b1; font-size: 12px; }
+/* 分词推荐热词：整体无命中时，按分词结果给出可点击的图谱 / 环节名称 */
+.search-suggest { display: grid; justify-items: center; gap: 10px; margin-top: 14px; }
+.search-suggest-head { display: inline-flex; align-items: center; gap: 5px; color: #5d7f97; font-size: 12px; font-weight: 600; }
+.search-suggest-head .ui-icon { color: #e0a33a; }
+.search-suggest-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 720px; }
+.search-suggest-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 1px solid #d7e6f2; border-radius: 16px; background: #f5fafd; color: #2c6fb5; font: inherit; font-size: 12px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.search-suggest-chip .ui-icon { flex: 0 0 auto; color: #7ba6c7; transition: color .15s; }
+.search-suggest-chip:hover { border-color: #8cbde6; background: #e9f3fe; color: #1d5fa8; }
+.search-suggest-chip:hover .ui-icon { color: #2c6fb5; }
+/* 第二步回退检索：图谱/环节无命中时，横排展示名称匹配的企业推荐卡片 */
+.company-recommend { margin: 0 0 6px; padding: 0 2px; }
+.company-recommend-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-left: 9px; border-left: 3px solid #a76a12; }
+.company-recommend-head strong { color: #24485f; font-size: 14px; }
+.company-recommend-head small { padding: 2px 9px; border-radius: 10px; background: #fdf1dd; color: #8a5a0f; font-size: 12px; font-weight: 600; letter-spacing: .2px; }
+.company-recommend-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; }
+.company-recommend-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; min-height: 132px; padding: 13px 12px 14px; border: 1px solid #e3ebf1; border-radius: 7px; background: #fff; cursor: pointer; text-align: left; transition: border-color .15s, background .15s, box-shadow .15s; }
+.company-recommend-card:hover { border-color: #9ec7e8; background: #f6fbfe; box-shadow: 0 4px 12px rgba(36,120,220,.09); }
+.company-recommend-name { width: 100%; overflow: hidden; color: #24485f; font-size: 12px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.company-recommend-name mark { background: #fdeeb8; color: inherit; border-radius: 2px; padding: 0 1px; }
+.company-recommend-meta { width: 100%; overflow: hidden; color: #7e94a5; font-size: 10px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.company-recommend-tag { margin-top: auto; padding: 3px 7px; border-radius: 3px; background: #eef6f4; color: #1d7a6d; font-size: 9px; }
+.company-recommend-arrow { position: absolute; right: 10px; bottom: 11px; color: #9db4c4; }
+@media (max-width: 1180px) { .company-recommend-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* 卡片名称关键词高亮 + 侧栏无匹配分类提示 */
 .picker-item-name mark { color: var(--blue); background: transparent; }
