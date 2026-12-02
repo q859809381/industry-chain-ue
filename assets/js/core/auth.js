@@ -228,6 +228,10 @@
       '</div></div>'
     ].join('');
     document.body.appendChild(authShell);
+    // 咨询浮窗独立于登录弹层挂载，避免继承 auth-shell 的高层叠上下文；
+    // 这样企业清单抽屉打开时，浮窗可真正压到抽屉遮罩（z-index:30）下一层
+    const sideWidget = document.getElementById('sideWidget');
+    if (sideWidget) document.body.appendChild(sideWidget);
 
     const loginView = document.getElementById('loginView');
     const tabs = [...authShell.querySelectorAll('.auth-tab')];

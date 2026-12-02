@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Cpath d='M8 16 16 7l8 9-8 9-8-9Z' fill='none' stroke='%2353b9ff' stroke-width='2'/%3E%3Cpath d='M16 11v10' stroke='%2326d5c3' stroke-width='2'/%3E%3C/svg%3E" />
     <title>五度易链 | 产业上链 Agent</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=202612021020" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=202612021090" />
     <link rel="stylesheet" href="assets/css/company-detail.css?v=202610271141" />
     <link rel="stylesheet" href="assets/css/auth.css?v=202611260945" />
     <link rel="stylesheet" href="assets/css/prd-drawer.css?v=202611301115" />
@@ -25,6 +25,7 @@
       <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 6h6M14 6h6M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
       <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0 1 5"/><path d="M20 5v6h-6"/></symbol>
       <symbol id="icon-maximize" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></symbol>
+      <symbol id="icon-minimize" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M21 16h-5v5M3 16h5v5"/></symbol>
       <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
       <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M14 6l6 6-6 6"/></symbol>
@@ -262,7 +263,15 @@
               <div class="graph-content-layout">
               <section class="graph-board" aria-label="产业链图谱">
                 <div class="fullscreen-filter-slot" id="fullscreenFilterSlot"></div>
-                <div class="map-meta"><div class="map-legend" id="mapLegend"></div><div class="node-search-bar" id="nodeSearchBar" hidden><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input id="nodeSearchInput" type="search" placeholder="搜索产业环节，命中高亮" autocomplete="off"/><button class="clear-button" id="clearNodeSearch" type="button" aria-label="清空关键词" title="清空关键词" hidden><svg class="ui-icon mini"><use href="#icon-x"></use></svg></button><span class="node-search-status" id="nodeSearchStatus"></span></div><div class="map-meta-tools"><span class="map-hint">点击任一环节查看企业清单</span><button class="icon-button" type="button" id="fullscreenButton" aria-label="全屏查看" title="全屏查看"><svg class="ui-icon"><use href="#icon-maximize"></use></svg></button></div></div>
+                <div class="map-meta"><div class="map-legend" id="mapLegend"></div><div class="node-search-bar" id="nodeSearchBar" hidden><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input id="nodeSearchInput" type="search" placeholder="搜索产业环节，命中高亮" autocomplete="off"/><button class="clear-button" id="clearNodeSearch" type="button" aria-label="清空关键词" title="清空关键词" hidden><svg class="ui-icon mini"><use href="#icon-x"></use></svg></button><span class="node-search-status" id="nodeSearchStatus"></span></div></div>
+                <div class="graph-view-dock">
+                  <div class="graph-view-tools" role="toolbar" aria-label="图谱查看工具">
+                    <button class="graph-view-tool is-active" type="button" id="minimapTool" aria-label="收起鸟瞰图" title="鸟瞰图"><svg class="ui-icon"><use href="#icon-map"></use></svg></button>
+                    <button class="graph-view-tool" type="button" id="fullscreenButton" aria-label="全屏查看" title="全屏查看"><svg class="ui-icon"><use href="#icon-maximize"></use></svg></button>
+                    <span class="graph-view-tools-sep"></span>
+                    <button class="graph-view-tool" type="button" id="resetGraphViewButton" aria-label="恢复默认视图" title="恢复默认视图"><svg class="ui-icon"><use href="#icon-refresh"></use></svg></button>
+                  </div>
+                </div>
                 <div class="chain-map" id="chainMap"></div>
                 <div class="graph-board-footer"><span><svg class="ui-icon tiny"><use href="#icon-link"></use></svg><b id="graphNodeCount">416</b>个细分环节</span><span><svg class="ui-icon tiny"><use href="#icon-building"></use></svg><b id="graphCompanyCount">452</b>家链上企业</span></div>
               </section>
@@ -744,11 +753,11 @@
     <script src="assets/js/data/china-map-data.js?v=202609141500"></script>
     <script src="assets/js/core/coze-chat.js?v=202610301005"></script>
     <script src="assets/js/core/xlsx-export.js?v=202611271005"></script>
-    <script src="assets/js/core/app.js?v=202612020930"></script>
-    <script src="assets/js/core/graph-minimap.js?v=202612021015"></script>
+    <script src="assets/js/core/app.js?v=202612021060"></script>
+    <script src="assets/js/core/graph-minimap.js?v=202612021080"></script>
     <script src="assets/js/core/company-detail.js?v=202611101130"></script>
     <script src="assets/js/core/agreements.js?v=202611261225"></script>
-    <script src="assets/js/core/auth.js?v=202611261630"></script>
+    <script src="assets/js/core/auth.js?v=202612021075"></script>
     <script src="assets/js/core/user-center.js?v=202611261645"></script>
     <script src="docs/prd-content.js?v=202611301145"></script>
     <script src="assets/js/core/prd-drawer.js?v=202611301115"></script>

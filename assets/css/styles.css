@@ -147,11 +147,9 @@ h1, h2, h3, p { margin: 0; }
 .panel-toolbar h2 { margin-top: 5px; color: #16364f; font-size: 15px; }
 .map-status { display: inline-flex; align-items: center; gap: 6px; color: #7c94a5; font-size: 9px; }
 .map-meta { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px 6px; color: #8798a6; font-size: 9px; }
-.map-meta-tools { display: flex; align-items: center; gap: 12px; }
-.map-legend { display: flex; gap: 13px; }
+.map-legend { display: flex; gap: 13px; margin-right: auto; }
 .legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; }
 .legend-dot.blue { background: var(--blue); }.legend-dot.teal { background: var(--teal); }.legend-dot.amber { background: var(--amber); }.legend-dot.coral { background: var(--coral); }.legend-dot.violet { background: #7166b6; }
-.map-hint { color: #a5b2bd; }
 .chain-map { position: relative; min-height: 0; flex: 1 1 auto; display: grid; grid-template-columns: repeat(8, minmax(128px, 1fr)); align-items: start; gap: 10px; padding: 15px 17px 16px; overflow: auto; background: #fff; }
 .chain-map::before, .chain-map::after { display: none; }
 .stage-column { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
@@ -1200,25 +1198,21 @@ html, body { overflow-x: hidden; }
 .graph-section.active { display: flex; flex-direction: column; min-height: 0; padding-top: 0; }
 .graph-content-layout { display: block; width: 100%; height: auto; flex: 1 1 auto; min-height: 0; }
 .graph-board { position: relative; width: 100%; height: auto; min-height: 0; overflow: hidden; }
-/* 鸟瞰图：画布右下角的缩略导航，可点击/拖动视口框快速定位；收起后为悬浮小按钮 */
-.graph-minimap { position: absolute; right: 24px; bottom: 42px; z-index: 8; width: 208px; padding: 6px; border: 1px solid #dbe6ee; border-radius: 6px; background: #fff; box-shadow: 0 4px 16px rgba(16, 42, 67, .14); }
-.graph-minimap.is-hidden { display: none; }
-.graph-minimap-title { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px; color: #5b7183; font-size: 10px; font-weight: 600; }
-.graph-minimap-toggle { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #6d8294; cursor: pointer; }
-.graph-minimap-toggle:hover { background: #eef5fc; color: #2478e5; }
-.minimap-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.minimap-icon-expand { display: none; }
-.graph-minimap.is-collapsed { width: 38px; height: 38px; padding: 0; border-color: #dbe6ee; border-radius: 6px; }
-.graph-minimap.is-collapsed .graph-minimap-title { height: 100%; padding: 0; justify-content: center; }
-.graph-minimap.is-collapsed .graph-minimap-title span { display: none; }
-.graph-minimap.is-collapsed .graph-minimap-toggle { width: 36px; height: 36px; border-radius: 5px; background: #eef5fc; color: #2478e5; }
-.graph-minimap.is-collapsed .graph-minimap-toggle:hover { background: #e2efff; }
-.graph-minimap.is-collapsed .minimap-icon-collapse { display: none; }
-.graph-minimap.is-collapsed .minimap-icon-expand { display: block; }
-.graph-minimap.is-collapsed .minimap-icon { width: 17px; height: 17px; stroke-width: 1.8; }
-.graph-minimap.is-collapsed .graph-minimap-stage { display: none; }
-.graph-minimap-stage { position: relative; width: 196px; height: 120px; overflow: hidden; border: 1px solid #e3ecf3; border-radius: 3px; background: #f7fafc; cursor: crosshair; touch-action: none; }
-.graph-minimap-canvas { position: absolute; top: 0; left: 0; display: block; width: 196px; height: 120px; pointer-events: none; }
+/* 图谱查看工具停靠区：鸟瞰图与竖向工具条紧挨，整体固定在图谱右下角 */
+.graph-view-dock { position: absolute; right: 24px; bottom: 42px; z-index: 9; display: flex; align-items: center; gap: 8px; }
+/* 图谱查看工具条：竖向排列的鸟瞰图 / 全屏 / 恢复默认视图 */
+.graph-view-tools { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: 0 2px 10px rgba(16, 42, 67, .08); }
+.graph-view-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #6d8294; cursor: pointer; transition: background .16s ease, color .16s ease; }
+.graph-view-tool:hover { background: #eef5fc; color: var(--blue); }
+.graph-view-tool.is-active { background: #e8f1fd; color: var(--blue); }
+.graph-view-tool .ui-icon { width: 17px; height: 17px; }
+.graph-view-tools-sep { width: 20px; height: 1px; margin: 2px 0; background: #e6edf3; }
+/* 鸟瞰图：画布右下角的缩略导航，可点击/拖动视口框快速定位；展开/收起由工具条按钮控制 */
+.graph-minimap { width: 180px; padding: 6px; border: 1px solid #dbe6ee; border-radius: 6px; background: #fff; box-shadow: 0 4px 16px rgba(16, 42, 67, .14); }
+.graph-minimap.is-hidden,
+.graph-minimap.is-collapsed { display: none; }
+.graph-minimap-stage { position: relative; width: 168px; height: 100px; overflow: hidden; border: 1px solid #e3ecf3; border-radius: 3px; background: #f7fafc; cursor: crosshair; touch-action: none; }
+.graph-minimap-canvas { position: absolute; top: 0; left: 0; display: block; width: 168px; height: 100px; pointer-events: none; }
 .graph-minimap-viewport { position: absolute; box-sizing: border-box; border: 2px solid #2f88d6; border-radius: 2px; background: rgba(47, 136, 214, .12); box-shadow: 0 0 0 1px rgba(255, 255, 255, .9) inset; pointer-events: none; }
 /* 图谱本身是一个可拖动的画布：列宽固定下限保证节点名称单行显示，超出时横向平移查看 */
 .chain-map {
@@ -2652,3 +2646,7 @@ body.picker-mode #graphView .site-footer { display: none; }
   .home-scale-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-service-grid { grid-template-columns: 1fr; }
 }
+
+/* 右下角咨询浮窗：企业清单抽屉打开时压到抽屉下一层（抽屉遮罩 z-index:30）；图谱全屏时隐藏 */
+body.drawer-open .side-widget { z-index: 29; }
+body.fullscreen-open .side-widget { display: none; }

@@ -6,12 +6,10 @@
 (function () {
   'use strict';
 
-  const STAGE_W = 196;
-  const STAGE_H = 120;
-  const ICON_COLLAPSE = '<svg class="minimap-icon minimap-icon-collapse" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
-  const ICON_EXPAND = '<svg class="minimap-icon minimap-icon-expand" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>';
+  const STAGE_W = 168;
+  const STAGE_H = 100;
   let map = null;
-  let board = null;
+  let dock = null;
   let wrapper = null;   // .graph-minimap
   let stage = null;     // .graph-minimap-stage
   let canvas = null;    // .graph-minimap-canvas（承载缩略内容）
@@ -23,34 +21,29 @@
   let grabY = 0;
   let refreshTimer = 0;
   let syncingScroll = false;
+  let minimapTool = null;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
   function build() {
     if (wrapper) return;
-    board = document.querySelector('.graph-board');
+    dock = document.querySelector('.graph-view-dock');
     map = document.getElementById('chainMap');
-    if (!board || !map) return;
+    if (!dock || !map) return;
 
     wrapper = document.createElement('div');
     wrapper.className = 'graph-minimap';
     wrapper.setAttribute('aria-label', '图谱鸟瞰图');
     wrapper.innerHTML =
-      '<div class="graph-minimap-title"><span>鸟瞰图</span><button class="graph-minimap-toggle" type="button" aria-label="收起鸟瞰图" title="收起鸟瞰图">' + ICON_COLLAPSE + ICON_EXPAND + '</button></div>' +
       '<div class="graph-minimap-stage"><canvas class="graph-minimap-canvas" width="' + STAGE_W + '" height="' + STAGE_H + '"></canvas><div class="graph-minimap-viewport"></div></div>';
-    board.appendChild(wrapper);
+    dock.insertBefore(wrapper, dock.firstChild);
 
     stage = wrapper.querySelector('.graph-minimap-stage');
     canvas = wrapper.querySelector('.graph-minimap-canvas');
     viewport = wrapper.querySelector('.graph-minimap-viewport');
 
-    const toggle = wrapper.querySelector('.graph-minimap-toggle');
-    toggle.addEventListener('click', () => {
-      const collapsed = wrapper.classList.toggle('is-collapsed');
-      toggle.setAttribute('aria-label', collapsed ? '展开鸟瞰图' : '收起鸟瞰图');
-      toggle.setAttribute('title', collapsed ? '展开鸟瞰图' : '收起鸟瞰图');
-      if (!collapsed) refresh();
-    });
+    minimapTool = document.getElementById('minimapTool');
+    minimapTool?.addEventListener('click', () => setCollapsed(!wrapper.classList.contains('is-collapsed')));
 
     map.addEventListener('scroll', updateViewport, { passive: true });
 
@@ -97,6 +90,27 @@
         ctx.fillRect(left + 1, top, width - 3, h);
       });
     });
+  }
+
+  // 展开/收起完全由工具条的鸟瞰图按钮控制
+  function setCollapsed(collapsed) {
+    build();
+    if (!wrapper) return;
+    wrapper.classList.toggle('is-collapsed', collapsed);
+    const label = collapsed ? '展开鸟瞰图' : '收起鸟瞰图';
+    if (minimapTool) {
+      minimapTool.classList.toggle('is-active', !collapsed);
+      minimapTool.setAttribute('aria-label', label);
+      minimapTool.setAttribute('title', collapsed ? '鸟瞰图' : '收起鸟瞰图');
+    }
+    if (!collapsed) refresh();
+  }
+
+  function resetView() {
+    if (!map) return;
+    map.scrollLeft = 0;
+    map.scrollTop = 0;
+    updateViewport();
   }
 
   function refresh() {
@@ -179,5 +193,5 @@
     window.requestAnimationFrame(() => { syncingScroll = false; });
   }
 
-  window.WuduMinimap = { refresh };
+  window.WuduMinimap = { refresh, setCollapsed, resetView };
 })();

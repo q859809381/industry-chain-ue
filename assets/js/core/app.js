@@ -4221,8 +4221,27 @@ function setGraphFullscreen(isFullscreen) {
   if (!graphBoard) return;
   graphBoard.classList.toggle('fullscreen-map', isFullscreen);
   document.body.classList.toggle('fullscreen-open', isFullscreen);
+  const fullscreenButton = $('#fullscreenButton');
+  if (fullscreenButton) {
+    const use = fullscreenButton.querySelector('use');
+    if (use) use.setAttribute('href', isFullscreen ? '#icon-minimize' : '#icon-maximize');
+    fullscreenButton.setAttribute('aria-label', isFullscreen ? '退出全屏' : '全屏查看');
+    fullscreenButton.setAttribute('title', isFullscreen ? '退出全屏' : '全屏查看');
+  }
   if (filters && normalSlot && fullscreenSlot) (isFullscreen ? fullscreenSlot : normalSlot).append(filters);
   // 全屏切换会改变画布可视尺寸，下一帧重算鸟瞰图缩放与视口框
+  window.requestAnimationFrame(() => window.WuduMinimap?.refresh());
+}
+
+// 恢复图谱默认视图：退出全屏、清空环节搜索、展开全部分支、画布回到初始位置、鸟瞰图展开
+function resetGraphView() {
+  if ($('.graph-board')?.classList.contains('fullscreen-map')) setGraphFullscreen(false);
+  const nodeSearch = $('#nodeSearchInput');
+  if (nodeSearch) nodeSearch.value = '';
+  applyGraphNodeHighlight();
+  $$('#chainMap .stage-column').forEach((column) => setStageExpanded(column, true));
+  window.WuduMinimap?.resetView();
+  window.WuduMinimap?.setCollapsed(false);
   window.requestAnimationFrame(() => window.WuduMinimap?.refresh());
 }
 
@@ -4377,6 +4396,7 @@ function init() {
   ['#regionScope'].forEach((selector) => $(selector)?.addEventListener('change', () => { syncAdvancedOptionGroup($(selector)); applyGraphFilters(); }));
   $('#changeChainButton').addEventListener('click', () => { showChainPicker(); showToast('请选择要查看的产业链'); });
   $('#fullscreenButton').addEventListener('click', () => setGraphFullscreen(!$('.graph-board').classList.contains('fullscreen-map')));
+  $('#resetGraphViewButton')?.addEventListener('click', resetGraphView);
   $('#analysisRegionFilter')?.addEventListener('change', (event) => {
     analysisRegionFilter = event.target.value;
     renderAnalysis(getProfile());
