@@ -334,7 +334,7 @@
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         if (!versionPanel.hidden) { toggleVersionPanel(false); return; }
-        if (pinnedMark) { hideUpdTip(true); return; }
+        if (pinnedNote) { hideUpdTip(true); return; }
         if (drawer.classList.contains('open')) closeDrawer();
       }
       if (event.key === 'Tab') {

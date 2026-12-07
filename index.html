@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="assets/css/auth.css?v=202611260945" />
     <link rel="stylesheet" href="assets/css/prd-drawer.css?v=202611301115" />
     <link rel="stylesheet" href="assets/css/user-center.css?v=202611261012" />
+    <link rel="stylesheet" href="assets/css/ai-chain.css?v=202612071720" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -28,14 +29,19 @@
       <symbol id="icon-minimize" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M21 16h-5v5M3 16h5v5"/></symbol>
       <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
       <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="icon-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
       <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M14 6l6 6-6 6"/></symbol>
       <symbol id="icon-arrow-left" viewBox="0 0 24 24"><path d="M20 12H5M10 6l-6 6 6 6"/></symbol>
+      <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></symbol>
+      <symbol id="icon-arrow-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
       <symbol id="icon-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 7"/></symbol>
       <symbol id="icon-building" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M8 7h4M8 11h4M8 15h4M18 9h2v12"/></symbol>
       <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1-.1l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/></symbol>
       <symbol id="icon-send" viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8-3-8Z"/><path d="M7 12h14"/></symbol>
       <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
       <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
       <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></symbol>
       <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
@@ -59,7 +65,13 @@
           <button class="primary-nav-item active" type="button" data-view="home"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-home"></use></svg></span><span><b>首页</b></span><i class="nav-current"></i></button>
           <button class="primary-nav-item" type="button" data-view="graph"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-map"></use></svg></span><span><b>产业图谱</b></span><i class="nav-current"></i></button>
           <button class="primary-nav-item" type="button" data-view="solution"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-layers"></use></svg></span><span><b>解决方案</b></span><i class="nav-current"></i></button>
-          <button class="primary-nav-item" type="button" data-view="ai"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-spark"></use></svg></span><span><b>AI助手</b></span><i class="nav-current"></i></button>
+          <div class="nav-dropdown nav-dropdown-ai" data-ai-dropdown>
+            <button class="primary-nav-item nav-dropdown-toggle" type="button" aria-haspopup="true" aria-expanded="false" id="aiNavToggle"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-spark"></use></svg></span><span><b>AI助手</b></span><em class="nav-caret" aria-hidden="true"></em></button>
+            <div class="nav-dropdown-menu" role="menu" aria-label="AI助手功能">
+              <button class="nav-subitem" type="button" role="menuitem" data-ai-subview="ai" data-view="ai"><span class="nav-subitem-icon"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg></span><span><b>智能对话</b><small>企业信息查询与问答</small></span></button>
+              <button class="nav-subitem" type="button" role="menuitem" data-ai-subview="ai-chain" data-view="ai-chain"><span class="nav-subitem-icon"><svg class="ui-icon mini"><use href="#icon-layers"></use></svg></span><span><b>智能上链</b><small>研报分析与图谱生成</small></span></button>
+            </div>
+          </div>
         </nav>
         <nav class="primary-nav primary-nav-secondary" aria-label="更多入口">
           <a class="primary-nav-item" href="https://info.datadowell.com/" target="_blank" rel="noopener"><span class="nav-icon"><svg class="ui-icon"><use href="#icon-book"></use></svg></span><span><b>产业资讯</b></span></a>
@@ -470,6 +482,266 @@
             </div>
           </section>
 
+          <section class="view-panel ai-chain-view" id="aiChainView" data-panel="ai-chain">
+            <div class="ac-shell">
+              <header class="ac-topbar">
+                <div class="ac-title">
+                  <span class="section-kicker">SMART CHAINING</span>
+                  <h2>智能上链</h2>
+                  <p>输入产业链与生成要求，模型检索信源库生成研报；确认后生成图谱并提交打标任务</p>
+                </div>
+                <ol class="ac-steps" id="acSteps">
+                  <li data-step="report" class="active"><i>1</i><span>生成研报</span></li>
+                  <li data-step="graph"><i>2</i><span>图谱确认</span></li>
+                  <li data-step="task"><i>3</i><span>提交任务</span></li>
+                </ol>
+              </header>
+
+              <div class="ac-body">
+                <aside class="ac-sidebar">
+                  <div class="ac-side-head"><button class="ac-new-task-btn" type="button" id="acNewProject"><svg class="ui-icon mini"><use href="#icon-plus"></use></svg>新建任务</button></div>
+                  <div class="ac-task-list" id="acTaskList"></div>
+                </aside>
+
+                <div class="ac-main">
+                  <section class="ac-stage active" data-ac-stage="entry">
+                    <div class="ac-entry-card">
+                      <div class="ac-entry-head"><h3>新建研报任务</h3><p>填写产业链名称与生成要求，系统将自动在信源库中匹配相关报告并分析生成</p></div>
+                      <label class="ac-field-label" for="acChainInput">产业链名称 <em>必填</em></label>
+                      <input class="ac-text-input" id="acChainInput" type="text" maxlength="40" placeholder="例如：机器人产业链" />
+                      <div class="ac-hot-row"><span>热门产业链：</span><button type="button" class="ac-hot-chip" data-chain="机器人产业链">机器人产业链</button><button type="button" class="ac-hot-chip" data-chain="低空经济产业链">低空经济产业链</button><button type="button" class="ac-hot-chip" data-chain="量子科技产业链">量子科技产业链</button><button type="button" class="ac-hot-chip" data-chain="生物制造产业链">生物制造产业链</button></div>
+                      <label class="ac-field-label" for="acRequirementInput">生成报告要求 <em>选填</em></label>
+                      <textarea class="ac-textarea" id="acRequirementInput" rows="4" placeholder="例如：侧重下游应用场景，补充区域分布与代表企业，弱化技术路线部分"></textarea>
+                      <div class="ac-hot-row ac-req-examples"><span>示例要求：</span><button type="button" class="ac-req-chip" data-req="侧重下游应用场景">侧重下游应用场景</button><button type="button" class="ac-req-chip" data-req="补充区域分布与代表企业">补充区域分布与代表企业</button><button type="button" class="ac-req-chip" data-req="强化链主企业分析">强化链主企业分析</button></div>
+                      <div class="ac-personal-upload">
+                        <div class="ac-personal-head"><label class="ac-field-label" for="acPersonalFile">个人信源库 <em>选填 · 导入文件会加入个人信源库，参与报告生成</em></label><label class="ac-personal-head-btn" for="acPersonalFile"><svg class="ui-icon mini"><use href="#icon-file"></use></svg>添加文件</label></div>
+                        <input id="acPersonalFile" type="file" multiple accept=".pdf,.doc,.docx,.prd,.txt,.md,.xls,.xlsx,.csv" />
+                        <div class="ac-personal-empty"><label class="ac-personal-import-btn" for="acPersonalFile"><svg class="ui-icon mini"><use href="#icon-file"></use></svg>导入参考文件</label><p class="ac-personal-import-hint">支持上传 Word、PRD 等格式文件，可同时上传多个文件，单个文件不超过 30MB</p></div>
+                        <div class="ac-personal-file-list" id="acPersonalFileList"></div>
+                      </div>
+                      <div class="ac-entry-footer"><span class="ac-entry-tip"><svg class="ui-icon mini"><use href="#icon-clock"></use></svg>信源匹配与报告生成通常需要几分钟</span><button class="ac-btn primary" type="button" id="acGenerateBtn"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg>生成报告</button></div>
+                    </div>
+                  </section>
+
+                  <section class="ac-stage ac-loading-stage" data-ac-stage="reportLoading">
+                    <div class="ac-loading-top">
+                      <div class="ac-loading-headline">
+                        <span class="ac-spinner" aria-hidden="true"></span>
+                        <div class="ac-loading-copy">
+                          <h3>正在生成研报…</h3>
+                          <p id="acReportNow">系统正在从信源库检索、匹配相关报告并分析生成</p>
+                        </div>
+                        <span class="ac-loading-pct"><b id="acReportPct">0</b><em>%</em></span>
+                      </div>
+                      <div class="ac-progress"><div class="ac-progress-bar" id="acReportBar"></div></div>
+                      <div class="ac-loading-meta">
+                        <span><em>产业链</em><b id="acMetaChain">—</b></span>
+                        <span><em>生成要求</em><b id="acMetaReq">—</b></span>
+                        <span><em>信源范围</em><b>信源库 + 个人信源</b></span>
+                        <span><em>预计耗时</em><b>约 1 分钟</b></span>
+                      </div>
+                    </div>
+                    <div class="ac-loading-grid">
+                      <div class="ac-live-card">
+                        <div class="ac-live-head">
+                          <div><h4>信源检索结果</h4><p>已匹配到 <b id="acLiveHitCount">0</b> 份相关报告，点击条目可查看报告详情</p></div>
+                          <span class="ac-live-flag"><i></i>实时更新</span>
+                        </div>
+                        <div class="ac-live-list" id="acLiveHitList"></div>
+                      </div>
+                      <div class="ac-load-panel">
+                        <div class="ac-load-panel-head"><svg class="ui-icon mini"><use href="#icon-layers"></use></svg><h4>生成进度</h4></div>
+                        <ul class="ac-load-steps" id="acReportSteps"></ul>
+                        <div class="ac-load-tips"><p><svg class="ui-icon mini"><use href="#icon-info"></use></svg>生成过程中可以切换到左侧其他任务，本次生成会在后台继续</p></div>
+                        <p class="ac-load-panel-note">生成完成后可在线查看研报全文、查看引用信源，也可以直接提出修改要求重新生成。</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="ac-stage" data-ac-stage="report">
+                    <div class="ac-report-toolbar">
+                      <div class="ac-report-heading"><div class="ac-heading-title"><h3 id="acReportTitle">产业链研究报告</h3><span class="ac-version-badge" id="acReportVersion">v1</span></div><p id="acReportMeta">—</p></div>
+                      <div class="ac-toolbar-actions"><button class="ac-btn" type="button" id="acBackEntry">重新填写</button><button class="ac-btn primary" type="button" id="acGenerateGraph"><svg class="ui-icon mini"><use href="#icon-layers"></use></svg>生成图谱</button></div>
+                    </div>
+                    <div class="ac-report-layout">
+                      <article class="ac-report-doc" id="acReportDoc"></article>
+                      <aside class="ac-report-aside">
+                        <div class="ac-aside-card">
+                          <div class="ac-aside-tabs"><button class="active" type="button" data-aside-tab="chat">修改报告</button><button type="button" data-aside-tab="source">引用信源 <em id="acSourceCount">0 份</em></button></div>
+                          <section class="ac-aside-panel active" id="acChatPanel">
+                            <div class="ac-chat-messages" id="acChatMessages"></div>
+                            <div class="ac-chat-quick" id="acChatQuick"><button type="button" data-chat-prompt="补充区域分布与重点企业">补充区域分布</button><button type="button" data-chat-prompt="强化下游应用场景">强化下游场景</button><button type="button" data-chat-prompt="精简技术路线章节">精简技术路线</button></div>
+                            <div class="ac-chat-composer">
+                              <div class="ac-chat-compose-box">
+                                <textarea id="acChatInput" rows="2" placeholder="告诉模型你希望如何调整报告…"></textarea>
+                                <div class="ac-chat-file-list" id="acChatFileList" hidden></div>
+                                <div class="ac-chat-compose-actions">
+                                  <label class="ac-chat-upload" title="上传参考文件"><input type="file" id="acChatFile" multiple accept=".pdf,.doc,.docx,.txt,.md,.xls,.xlsx,.csv,.png,.jpg,.prd" hidden /><svg class="ui-icon mini"><use href="#icon-plus"></use></svg></label>
+                                  <button class="ac-chat-send" type="button" id="acChatSend" aria-label="发送调整要求"><svg class="ui-icon mini"><use href="#icon-send"></use></svg></button>
+                                </div>
+                              </div>
+                            </div>
+                          </section>
+                          <section class="ac-aside-panel" id="acSourcePanel" hidden><p class="ac-source-hint">研报结论关联以下信源库内容，对话调整后引用可能变化</p><div class="ac-source-list" id="acSourceList"></div></section>
+                        </div>
+                      </aside>
+                    </div>
+                  </section>
+
+                  <section class="ac-stage ac-loading-stage" data-ac-stage="graphLoading">
+                    <div class="ac-loading-top">
+                      <div class="ac-loading-headline">
+                        <span class="ac-spinner" aria-hidden="true"></span>
+                        <div class="ac-loading-copy">
+                          <h3>正在生成图谱…</h3>
+                          <p id="acGraphNow">模型正在依据最新研报与引用信源梳理层级、校验节点关系</p>
+                        </div>
+                        <span class="ac-loading-pct"><b id="acGraphPct">0</b><em>%</em></span>
+                      </div>
+                      <div class="ac-progress"><div class="ac-progress-bar" id="acGraphBar"></div></div>
+                      <div class="ac-loading-meta">
+                        <span><em>产业链</em><b id="acMetaGraphChain">—</b></span>
+                        <span><em>依据研报</em><b id="acMetaGraphReport">—</b></span>
+                        <span><em>引用信源</em><b id="acMetaGraphSource">—</b></span>
+                        <span><em>预计耗时</em><b>约 1 分钟</b></span>
+                      </div>
+                    </div>
+                    <div class="ac-loading-grid">
+                      <div class="ac-live-card">
+                        <div class="ac-live-head ac-live-tabs-head">
+                          <div class="ac-live-tabs" role="tablist">
+                            <button class="active" type="button" role="tab" data-graph-live-tab="report">上一个步骤的研报</button>
+                            <button type="button" role="tab" data-graph-live-tab="source">引用的信源<em id="acLiveGraphSourceCount">0 份</em></button>
+                          </div>
+                          <span class="ac-live-flag"><i></i>实时更新</span>
+                        </div>
+                        <section class="ac-live-panel active" id="acLiveReportPanel">
+                          <div class="ac-live-report-head">
+                            <h4 id="acLiveReportTitle">—</h4>
+                            <p id="acLiveReportMeta">—</p>
+                          </div>
+                          <div class="ac-live-doc" id="acLiveReportDoc"></div>
+                          <button class="ac-live-more" type="button" id="acLiveReportOpen">查看研报全文<svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button>
+                        </section>
+                        <section class="ac-live-panel" id="acLiveSourcePanel" hidden>
+                          <div class="ac-live-list" id="acLiveGraphSource" data-hits></div>
+                        </section>
+                      </div>
+                      <div class="ac-load-panel">
+                        <div class="ac-load-panel-head"><svg class="ui-icon mini"><use href="#icon-map"></use></svg><h4>生成进度</h4></div>
+                        <ul class="ac-load-steps" id="acGraphSteps"></ul>
+                        <div class="ac-load-tips"><p><svg class="ui-icon mini"><use href="#icon-info"></use></svg>生成过程中可以切换到左侧其他任务，本次生成会在后台继续</p></div>
+                        <p class="ac-load-panel-note">图谱生成后可在层级树中调整节点类型与层级，确认无误再提交打标任务。</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="ac-stage" data-ac-stage="graph">
+                    <div class="ac-report-toolbar">
+                      <div class="ac-report-heading"><div class="ac-heading-title"><h3 id="acGraphTitle">产业链图谱</h3><span class="ac-version-badge" id="acGraphVersion">v1</span></div><p id="acGraphMeta">基于最新研报与引用信源生成 · 请人工确认</p></div>
+                      <div class="ac-toolbar-actions"><button class="ac-btn" type="button" id="acBackReport">返回研报</button><button class="ac-btn primary" type="button" id="acSubmitTask"><svg class="ui-icon mini"><use href="#icon-check"></use></svg>提交任务</button></div>
+                    </div>
+                    <div class="ac-graph-card">
+                      <div class="ac-graph-toolbar" id="acTreeToolbar">
+                        <div class="ac-subview-heading"><b>层级树视图</b><span class="ac-graph-count" id="acNodeCount">0 个节点</span></div>
+                        <div class="ac-graph-actions"><button class="ac-btn" type="button" id="acExportXlsx" title="导出完整节点表"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出 Excel</button></div>
+                      </div>
+                      <div class="ac-graph-toolbar ac-table-toolbar" id="acTableToolbar" hidden>
+                        <div class="ac-subview-heading"><button class="ac-back-tree" type="button" id="acBackTree"><svg class="ui-icon mini"><use href="#icon-arrow-left"></use></svg>返回层级树</button><b>节点编辑</b></div>
+                        <div class="ac-graph-actions"><div class="ac-ai-pop-wrap"><button class="ac-ai-opt-btn" type="button" id="acAiOptBtn" title="自动优化提示词"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg>自动优化提示词</button><div class="ac-ai-popover" id="acAiPopover" hidden><div class="ac-pop-title"><span>AI 优化节点表</span><button type="button" id="acAiPopClose" aria-label="关闭">×</button></div><div class="ac-pop-chips"><button type="button" data-opt-mode="auto">自动优化</button><button type="button" data-opt-mode="debug">根据调试结果优化</button></div><div class="ac-pop-input"><textarea id="acAiPromptInput" rows="2" placeholder="你希望如何编写或优化提示词？"></textarea><button type="button" id="acAiPromptSend" aria-label="发送优化要求"><svg class="ui-icon mini"><use href="#icon-send"></use></svg></button></div></div></div><button class="ac-btn ac-save-btn" type="button" id="acSaveNodes" disabled title="保存节点修改">保存</button></div>
+                      </div>
+                      <div class="ac-graph-body">
+                        <div class="ac-graph-panel active" id="acTreePanel"><div class="ac-tree" id="acTree"></div></div>
+                        <div class="ac-graph-panel" id="acTablePanel" hidden>
+                          <div class="ac-table-tools"><span><svg class="ui-icon mini"><use href="#icon-info"></use></svg>下方表格内容可编辑</span></div>
+                          <div class="ac-table-scroll"><table class="ac-node-table"><thead><tr><th>ID</th><th>一级</th><th>二级</th><th>三级</th><th>四级</th><th>五级</th><th>六级</th><th>主体锚点</th><th>节点类型</th><th>定义</th><th>纳入</th><th>排除</th><th>兄弟区分</th><th>识别依据</th><th>操作</th></tr></thead><tbody id="acNodeRows"></tbody></table></div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="ac-stage ac-task-stage" data-ac-stage="task">
+                    <div class="ac-task-running" id="acTaskRunning">
+                      <div class="ac-loading-top ac-task-top">
+                        <div class="ac-loading-headline">
+                          <span class="ac-spinner" aria-hidden="true"></span>
+                          <div class="ac-loading-copy">
+                            <h3 id="acTaskTitle">打标规则生成任务</h3>
+                            <p id="acTaskStatus">任务处理中…</p>
+                          </div>
+                          <span class="ac-loading-pct"><b id="acTaskPercent">0</b><em>%</em></span>
+                        </div>
+                        <div class="ac-progress"><div class="ac-progress-bar" id="acTaskBar"></div></div>
+                        <div class="ac-loading-meta">
+                          <span><em>任务编号</em><b id="acTaskId">—</b></span>
+                          <span><em>提交时间</em><b id="acTaskTime">—</b></span>
+                          <span><em>关联研报</em><b id="acTaskHeadReport">—</b></span>
+                          <span class="ac-loading-meta-state"><span class="ac-task-success"><svg class="ui-icon"><use href="#icon-check"></use></svg><span>任务已创建</span></span></span>
+                        </div>
+                      </div>
+                      <div class="ac-task-grid">
+                        <div class="ac-task-main">
+                          <div class="ac-task-tabs" role="tablist">
+                            <button class="active" type="button" role="tab" data-task-tab="report">关联研报</button>
+                            <button type="button" role="tab" data-task-tab="source">引用信源<em id="acTaskTabSourceCount">0 份</em></button>
+                            <button type="button" role="tab" data-task-tab="node">图谱节点<em id="acTaskTabNodeCount">0 个</em></button>
+                          </div>
+                          <section class="ac-task-panel active" id="acTaskPanelReport">
+                            <div class="ac-live-report-head">
+                              <h4 id="acTaskReportTitle">—</h4>
+                              <p id="acTaskReportMeta">—</p>
+                            </div>
+                            <div class="ac-live-doc ac-task-report-doc" id="acTaskReportDoc"></div>
+                            <button class="ac-live-more" type="button" id="acTaskReportOpen">查看研报全文<svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button>
+                          </section>
+                          <section class="ac-task-panel" id="acTaskPanelSource" hidden>
+                            <div class="ac-live-list" id="acTaskSourceList"></div>
+                          </section>
+                          <section class="ac-task-panel" id="acTaskPanelNode" hidden>
+                            <div class="ac-task-panel-bar"><span id="acTaskNodeCount">共 0 个节点，仅用于查看</span><button class="ac-live-more is-plain" type="button" id="acTaskNodeExpand">展开查看完整节点树</button></div>
+                            <div class="ac-task-tree ac-task-tree-inline" id="acTaskNodeTree"></div>
+                          </section>
+                        </div>
+                        <aside class="ac-load-panel ac-task-side">
+                          <div class="ac-load-panel-head"><svg class="ui-icon mini"><use href="#icon-layers"></use></svg><h4>任务流程</h4></div>
+                          <div class="ac-task-now"><span class="ac-task-now-tag">当前处理</span><p id="acTaskNowText">正在校验图谱节点与口径…</p></div>
+                          <ul class="ac-load-steps ac-task-steps" id="acTaskSteps"></ul>
+                          <div class="ac-task-notice"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><p>任务提交后由后台持续处理，你可以关闭页面或切换到其他任务，完成后在左侧任务列表随时查看结果。</p></div>
+                        </aside>
+                      </div>
+                    </div>
+                    <div class="ac-task-complete" id="acTaskComplete" hidden>
+                      <div class="ac-task-summary">
+                        <div class="ac-task-summary-main"><div class="ac-task-summary-title"><span class="ac-task-success"><svg class="ui-icon"><use href="#icon-check"></use></svg><span>任务已完成</span></span><h3 id="acDoneTitle">产业链图谱</h3></div><p>任务编号 <b id="acDoneId">—</b> · 提交时间 <b id="acDoneTime">—</b></p></div>
+                        <div class="ac-task-actions"><button class="ac-btn" type="button" id="acDoneExport"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出 Excel</button><button class="ac-btn primary" type="button" id="acDoneReport">查看报告</button></div>
+                      </div>
+                      <div class="ac-task-graph">
+                        <section class="graph-board ac-embedded-graph" id="acEmbeddedGraph" aria-label="产业链全景图谱">
+                          <div class="map-meta">
+                            <div class="node-search-bar" id="acMapSearchBar"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" id="acMapSearch" placeholder="搜索产业环节，命中高亮" autocomplete="off" /><span class="node-search-status" id="acMapSearchStatus"></span></div>
+                          </div>
+                          <div class="ac-map-scroll" id="acMapScroll"></div>
+                          <div class="graph-view-dock ac-map-viewdock" id="acMapDock">
+                            <div class="graph-minimap ac-map-minimap" id="acMapMinimapBox" aria-label="图谱鸟瞰图">
+                              <div class="graph-minimap-stage ac-map-minimap-stage" id="acMapMinimapStage"><canvas class="graph-minimap-canvas ac-map-minimap-canvas" id="acMapMinimapCanvas"></canvas><div class="graph-minimap-viewport ac-map-minimap-viewport" id="acMapMinimapViewport"></div></div>
+                            </div>
+                            <div class="graph-view-tools" role="toolbar" aria-label="图谱查看工具">
+                              <button class="graph-view-tool is-active" type="button" id="acMapMinimap" aria-label="收起鸟瞰图" title="收起鸟瞰图"><svg class="ui-icon"><use href="#icon-map"></use></svg></button>
+                              <button class="graph-view-tool" type="button" id="acMapFullscreen" aria-label="全屏查看" title="全屏查看"><svg class="ui-icon"><use href="#icon-maximize"></use></svg></button>
+                              <span class="graph-view-tools-sep"></span>
+                              <button class="graph-view-tool" type="button" id="acMapReset" aria-label="恢复默认视图" title="恢复默认视图"><svg class="ui-icon"><use href="#icon-refresh"></use></svg></button>
+                            </div>
+                          </div>
+                          <div class="graph-board-footer" id="acMapFoot"></div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section class="view-panel solution-view" id="solutionView" data-panel="solution">
             <div class="solution-page">
               <section class="solution-hero" aria-labelledby="solutionTitle">
@@ -745,6 +1017,126 @@
       </div>
     </div>
 
+    <div class="ac-modal-backdrop" id="acOptModal" hidden>
+      <div class="ac-modal" role="dialog" aria-modal="true" aria-labelledby="acOptModalTitle">
+        <div class="ac-modal-head"><h3 id="acOptModalTitle">根据调试结果优化</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body"><label class="ac-field-label" for="acOptProblem">哪里不符合预期？ <em>必填</em></label><textarea class="ac-textarea" id="acOptProblem" rows="3" placeholder="说说智能体表现哪里不符合预期"></textarea><label class="ac-field-label" for="acOptExpect">你的预期是什么？ <em>必填</em></label><textarea class="ac-textarea" id="acOptExpect" rows="3" placeholder="说说你的预期是什么，我来帮你优化"></textarea></div>
+        <div class="ac-modal-foot"><button class="ac-btn" type="button" data-ac-modal-close>取消</button><button class="ac-btn primary" type="button" id="acOptSubmit">提交优化</button></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acTreeActionModal" hidden>
+      <div class="ac-modal ac-tree-action-modal" role="dialog" aria-modal="true" aria-labelledby="acTreeActionTitle">
+        <div class="ac-modal-head"><h3 id="acTreeActionTitle">编辑节点</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body">
+          <p class="ac-tree-action-hint" id="acTreeActionHint">节点路径固定，仅可编辑节点名称。</p>
+          <label class="ac-field-label" for="acTreeActionPath">节点路径</label>
+          <div class="ac-tree-action-path" id="acTreeActionPath"></div>
+          <label class="ac-field-label" for="acTreeActionName">节点名称 <em>必填</em></label>
+          <input class="ac-text-input" id="acTreeActionName" type="text" maxlength="40" placeholder="请输入节点名称" autocomplete="off" />
+        </div>
+        <div class="ac-modal-foot"><button class="ac-btn" type="button" data-ac-modal-close>取消</button><button class="ac-btn primary" type="button" id="acTreeActionConfirm">保存</button></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acTreeDeleteModal" hidden>
+      <div class="ac-modal ac-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="acTreeDeleteTitle">
+        <div class="ac-modal-head"><h3 id="acTreeDeleteTitle">删除节点</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body"><p class="ac-confirm-intro" id="acTreeDeleteHint">删除后该节点将从层级树与节点表中移除。</p><div class="ac-tree-action-path" id="acTreeDeletePath"></div></div>
+        <div class="ac-modal-foot"><button class="ac-btn" type="button" data-ac-modal-close>取消</button><button class="ac-btn primary" type="button" id="acTreeDeleteConfirm">删除</button></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acConfirmModal" hidden>
+      <div class="ac-modal ac-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="acConfirmTitle">
+        <div class="ac-modal-head"><h3 id="acConfirmTitle">确认提交打标任务</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body"><p class="ac-confirm-intro">请确认本次提交的任务信息。提交后系统将开始处理，你可以在左侧任务列表查看进度，任务完成后可随时回来查看结果。</p><dl class="ac-confirm-list" id="acConfirmList"></dl></div>
+        <div class="ac-modal-foot"><button class="ac-btn" type="button" data-ac-modal-close>返回检查</button><button class="ac-btn primary" type="button" id="acConfirmSubmit">确认提交</button></div>
+      </div>
+    </div>
+
+    <div class="drawer-backdrop ac-node-drawer-backdrop" id="acNodeDrawerBackdrop" hidden>
+      <aside class="node-drawer ac-node-drawer" role="dialog" aria-modal="true" aria-labelledby="acNodeDrawerTitle">
+        <div class="drawer-header"><div class="ac-drawer-head-main"><h2><span id="acNodeDrawerTitle">细分环节</span><button class="ac-rule-pill" type="button" id="acNodeRuleView" title="查看上链规则（环节口径）"><svg class="ui-icon mini"><use href="#icon-file"></use></svg>查看上链规则</button><em class="ac-rule-badge" id="acNodeRuleBadge" hidden></em></h2><p id="acNodeDrawerSubtitle">—</p></div><button class="icon-button" type="button" id="acNodeDrawerClose" aria-label="关闭" title="关闭"><svg class="ui-icon"><use href="#icon-x"></use></svg></button></div>
+        <div class="ac-node-drawer-body">
+          <div class="drawer-filters">
+            <div class="drawer-search"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" id="acDrawerSearch" placeholder="搜索企业名称" autocomplete="off" /></div>
+            <div class="ac-filter-bar" id="acDrawerFilters" role="group" aria-label="企业筛选"></div>
+            <div class="drawer-filter-summary"><span id="acDrawerSummary">显示 0 / 0 家</span><button class="text-button" type="button" id="acDrawerClear">清空筛选</button></div>
+          </div>
+          <div class="company-list" id="acNodeDrawerList"></div>
+          <div class="ac-list-pager" id="acDrawerPager"><span class="ac-pager-info" id="acDrawerPagerInfo">共 0 家 · 每页 20 条</span><div class="ac-pager-nav" id="acDrawerPagerNav"></div><button class="ac-pager-export" type="button" id="acNodeDrawerExport" title="导出当前筛选结果的全部企业清单"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出清单</button></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="drawer-backdrop ac-report-drawer-backdrop" id="acReportModal" hidden>
+      <aside class="node-drawer ac-report-drawer" role="dialog" aria-modal="true" aria-labelledby="acReportModalTitle">
+        <div class="drawer-header"><div><h2 id="acReportModalTitle"><span id="acReportModalTitleText">研究报告</span><em class="ac-version-badge" id="acReportModalVersion">v1</em></h2><p id="acReportModalMeta">—</p></div><button type="button" class="icon-button" data-ac-modal-close aria-label="关闭" title="关闭"><svg class="ui-icon"><use href="#icon-x"></use></svg></button></div>
+        <div class="ac-report-drawer-body ac-report-doc" id="acReportModalBody"></div>
+      </aside>
+    </div>
+
+    <div class="ac-modal-backdrop ac-node-rule-backdrop" id="acNodeRuleModal" hidden>
+      <div class="ac-modal ac-node-rule-modal" role="dialog" aria-modal="true" aria-labelledby="acNodeRuleModalTitle">
+        <div class="ac-modal-head"><div><h3 id="acNodeRuleModalTitle">环节口径</h3><p class="ac-node-rule-modal-sub" id="acNodeRuleModalSub">—</p></div><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body ac-node-rule-modal-body">
+          <div class="ac-rule-view" id="acNodeRuleViewList">
+            <div class="ac-rule-view-item full"><span>定义</span><p data-rule-view="definition">—</p></div>
+            <div class="ac-rule-view-item"><span>纳入</span><p data-rule-view="include">—</p></div>
+            <div class="ac-rule-view-item"><span>排除</span><p data-rule-view="exclude">—</p></div>
+            <div class="ac-rule-view-item"><span>兄弟区分</span><p data-rule-view="sibling">—</p></div>
+            <div class="ac-rule-view-item"><span>识别依据</span><p data-rule-view="identify">—</p></div>
+          </div>
+          <div class="ac-node-rule-grid" id="acNodeRuleEditGrid" hidden>
+            <label class="full"><span>定义</span><textarea rows="3" data-node-rule="definition" placeholder="请输入该环节的定义"></textarea></label>
+            <label><span>纳入</span><textarea rows="3" data-node-rule="include" placeholder="请输入纳入主体范围"></textarea></label>
+            <label><span>排除</span><textarea rows="3" data-node-rule="exclude" placeholder="请输入排除主体范围"></textarea></label>
+            <label><span>兄弟区分</span><textarea rows="3" data-node-rule="sibling" placeholder="请输入与相邻环节的区分口径"></textarea></label>
+            <label><span>识别依据</span><textarea rows="3" data-node-rule="identify" placeholder="请输入识别依据"></textarea></label>
+          </div>
+        </div>
+        <div class="ac-modal-foot ac-node-rule-modal-foot">
+          <span class="ac-node-rule-tip" id="acNodeRuleTip">当前为只读查看，如需调整请点击「编辑」</span>
+          <div class="ac-node-rule-modal-actions">
+            <button class="ac-btn" type="button" id="acNodeRuleModalClose">关闭</button>
+            <button class="ac-btn" type="button" id="acNodeRuleEdit">编辑</button>
+            <button class="ac-btn primary" type="button" id="acNodeRuleSubmit" hidden>提交变更任务</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acPersonalPreviewModal" hidden>
+      <div class="ac-modal ac-personal-preview-modal" role="dialog" aria-modal="true" aria-labelledby="acPersonalPreviewTitle">
+        <div class="ac-modal-head"><h3 id="acPersonalPreviewTitle">文件预览</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body" id="acPersonalPreviewBody"></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acSourcePreviewModal" hidden>
+      <div class="ac-modal ac-source-preview-modal" role="dialog" aria-modal="true" aria-labelledby="acSourcePreviewTitle">
+        <div class="ac-modal-head"><h3 id="acSourcePreviewTitle">信源内容</h3><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body" id="acSourcePreviewBody"></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acLoadSourceModal" hidden>
+      <div class="ac-modal ac-load-source-modal" role="dialog" aria-modal="true" aria-labelledby="acLoadSourceTitle">
+        <div class="ac-modal-head"><div><h3 id="acLoadSourceTitle">引用信源</h3><p class="ac-load-source-sub" id="acLoadSourceSub">—</p></div><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div>
+        <div class="ac-modal-body"><div class="ac-load-source-list" id="acLoadSourceList"></div></div>
+      </div>
+    </div>
+
+    <div class="ac-modal-backdrop" id="acTaskTreeModal" hidden>
+      <div class="ac-modal ac-task-tree-modal" role="dialog" aria-modal="true" aria-labelledby="acTaskTreeTitle">
+        <div class="ac-modal-head"><div><h3 id="acTaskTreeTitle">图谱节点树</h3><p class="ac-task-tree-sub" id="acTaskTreeSub">—</p></div><div class="ac-task-tree-head-actions"><span class="ac-task-tree-badge">只读</span><button type="button" class="ac-modal-close" data-ac-modal-close aria-label="关闭">×</button></div></div>
+        <div class="ac-modal-body"><div class="ac-task-tree" id="acTaskTree"></div></div>
+      </div>
+    </div>
+
+    <div class="ac-toast" id="acToast" role="status" aria-live="polite"></div>
+
     <script src="assets/js/data/industry-data.js?v=202609111520"></script>
     <script src="assets/js/data/national-industry-data.js?v=202609111520"></script>
     <script src="assets/js/data/aviation-data.js?v=202610271354"></script>
@@ -760,6 +1152,7 @@
     <script src="assets/js/core/auth.js?v=202612021075"></script>
     <script src="assets/js/core/user-center.js?v=202611261645"></script>
     <script src="docs/prd-content.js?v=202611301145"></script>
-    <script src="assets/js/core/prd-drawer.js?v=202611301115"></script>
+    <script src="assets/js/core/prd-drawer.js?v=202612040935"></script>
+    <script src="assets/js/core/ai-chain.js?v=202612071720"></script>
   </body>
 </html>

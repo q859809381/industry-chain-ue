@@ -680,6 +680,7 @@ const viewMeta = {
   home: ['PRODUCT HOME', '首页', '了解五度易链的数据底座、核心能力与企业上链服务流程。'],
   graph: ['INDUSTRY GRAPH', '产业图谱', '从产业节点到代表企业，查看半导体与集成电路的多级产业链关系。'],
   ai: ['AI RESEARCH AGENT', 'AI智能', '用自然语言查询企业、节点、证据和区域机会，回答会基于当前产业上下文生成。'],
+  'ai-chain': ['SMART CHAINING', '智能上链', '输入产业链与生成要求，模型匹配信源生成研报，确认后生成图谱并提交打标任务。'],
   solution: ['INDUSTRY CHAIN SOLUTIONS', '解决方案', '一站式产业链数字化解决方案：数据底座、能力体系与多元业务场景应用。'],
   'company-detail': ['COMPANY PROFILE', '企业详情', '查看企业在链上的位置、工商信息、知识产权、法律诉讼与经营表现。'],
   'user-center': ['USER CENTER', '个人中心', '查看已开通的产业链服务订单、发票状态与平台通知，维护账号安全信息。']
@@ -832,6 +833,13 @@ function requireAiPermission(featureName) {
   } else {
     window.WuduAuth?.openUpgrade(`${featureName}为收费用户专属功能，开通服务或联系客服后使用。`);
   }
+  return false;
+}
+
+// 智能上链（调试阶段）：注册用户与会员用户均可用，游客需先登录
+function requireAiChainPermission() {
+  if (getUserType() !== 'visitor') return true;
+  window.WuduAuth?.openLogin('智能上链为注册用户与会员用户专属功能，请先登录。');
   return false;
 }
 
@@ -3789,9 +3797,13 @@ function setView(view) {
   if (view === 'analysis') view = 'graph';
   // AI智能为收费用户专属：游客弹登录窗，注册用户弹开通服务窗
   if (view === 'ai' && !requireAiPermission('AI智能')) return;
+  // 智能上链调试阶段：注册用户与会员用户可用，游客弹登录窗
+  if (view === 'ai-chain' && !requireAiChainPermission()) return;
   const meta = viewMeta[view];
   if (!meta) return;
   $$('.primary-nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === view));
+  $$('.nav-dropdown-ai').forEach((item) => item.classList.toggle('active', view === 'ai' || view === 'ai-chain'));
+  $$('[data-ai-subview]').forEach((item) => item.classList.toggle('active', item.dataset.aiSubview === view));
   $$('.view-panel').forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === view));
   $('.main-content')?.scrollTo(0, 0);
   if (view === 'graph') setWorkbenchSection('graphSection');
