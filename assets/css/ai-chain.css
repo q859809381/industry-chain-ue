@@ -417,6 +417,8 @@
 .ac-task-side .ac-load-steps { flex: 0 0 auto; }
 .ac-task-success { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; background: #e8f7f2; color: #1c8a71; font-size: 11px; font-weight: 600; }
 .ac-task-success .ui-icon { width: 13px; height: 13px; }
+/* 口径变更处理中：与图谱叶节点的「变更中」保持同一暖色语义 */
+.ac-task-success.is-changing { background: #fff4df; color: #b8811f; }
 .ac-task-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .ac-task-card { width: min(620px, 100%); padding: 28px 32px 24px; }
 .ac-task-card h3 { margin-top: 14px; color: #1b3c56; font-size: 18px; }

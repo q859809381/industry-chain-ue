@@ -892,7 +892,7 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   }
 
-  const statusTone = (status) => (status === '已完成' || status === '口径已生效') ? 'done' : (status === '研报已生成' || status === '图谱待确认') ? 'ready' : (status === '口径变更中' ? 'changing' : 'running');
+  const statusTone = (status) => (status === '已完成') ? 'done' : (status === '研报已生成' || status === '图谱待确认') ? 'ready' : (status === '口径变更中' ? 'changing' : 'running');
 
   function renderTaskList() {
     $('#acTaskList').innerHTML = state.tasks.map((task) => `<button class="ac-task-item ${task.id === state.activeTaskId ? 'active' : ''}" type="button" data-task-id="${escapeHtml(task.id)}"><span><b>${escapeHtml(task.name)}</b><small>${escapeHtml(task.time)}</small></span><em class="${statusTone(task.status)}">${escapeHtml(task.status)}</em></button>`).join('');
@@ -944,6 +944,12 @@
       };
     }
     const snapshot = task.snapshot;
+    // 打开任务时校正一次：变更已全部到点生效的，状态回落到完成，避免遗留「口径变更中」
+    if (Array.isArray(task.ruleChanges) && task.ruleChanges.length && !pendingRuleChanges(task).length) {
+      task.ruleChanges = [];
+      task.status = task.statusBeforeRule || '已完成';
+      delete task.statusBeforeRule;
+    }
     state.activeTaskId = id;
     state.chain = snapshot.chain || task.name;
     state.requirement = snapshot.requirement || '';
@@ -968,19 +974,13 @@
     renderGraph();
     renderTaskList();
     if (task.stage === 'report') { showStage('report'); return; }
-    // 口径变更任务：回到图谱并直接打开对应环节，状态条上可见变更进度
-    if (task.stage === 'rule') {
-      setGraphTab('tree');
-      showStage('graph');
-      startRuleTicker();
-      if (task.nodeId && state.nodes.some((node) => node.id === task.nodeId)) openNodeDrawer(task.nodeId);
-      return;
-    }
     if (task.stage === 'graph') { setGraphTab('tree'); showStage('graph'); return; }
     showStage('task');
     $('#acTaskRunning').hidden = true;
     $('#acTaskComplete').hidden = false;
     renderTaskCompleted();
+    // 任务下还有未生效的口径变更时，继续盯住到点刷新
+    if (pendingRuleChanges(task).length) startRuleTicker();
   }
 
   function generateReport() {
@@ -1678,6 +1678,7 @@
     $('#acDoneTitle').textContent = `${task.name}打标规则生成任务`;
     $('#acDoneId').textContent = task.id;
     $('#acDoneTime').textContent = task.time;
+    renderDoneSummary();
     renderEmbeddedGraph();
   }
 
@@ -1972,25 +1973,45 @@
     const ruleAt = Date.now();
     Object.assign(node, values, { anchor: values.identify, ruleAt });
     const nodeName = nodeDisplayName(node) || node.id;
-    const task = {
-      id: `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(Math.random() * 9000 + 1000)}`,
-      name: `${nodeName}口径变更`,
-      time: formatNow(),
-      status: '口径变更中',
-      stage: 'rule',
-      nodeId: node.id,
-      ruleAt,
-      snapshot: null
-    };
-    task.snapshot = buildSnapshot();
-    state.tasks.unshift(task);
-    state.activeTaskId = task.id;
+    // 口径变更不发新任务：直接挂在当前任务下，任务状态改为「口径变更中」
+    const task = activeTask();
+    if (task) {
+      if (!Array.isArray(task.ruleChanges)) task.ruleChanges = [];
+      // 同一环节重复提交只保留最新一次
+      task.ruleChanges = task.ruleChanges.filter((item) => item.nodeId !== node.id);
+      task.ruleChanges.push({ nodeId: node.id, name: nodeName, ruleAt });
+      if (!task.statusBeforeRule) task.statusBeforeRule = task.status;
+      task.status = '口径变更中';
+      task.snapshot = buildSnapshot();
+    }
     closeModal('#acNodeRuleModal');
     renderTaskList();
+    renderDoneSummary();
     startRuleTicker();
     renderEmbeddedGraph();
     renderNodeRuleStatus();
-    toast(`已提交「${nodeName}」口径变更任务，预计 3 分钟内生效`);
+    toast(`已提交「${nodeName}」口径变更，预计 3 分钟内生效`);
+  }
+
+  // 当前正在处理的任务：优先取选中的任务，没有则取列表第一条
+  function activeTask() {
+    return state.tasks.find((item) => item.id === state.activeTaskId) || state.tasks[0] || null;
+  }
+
+  // 任务下仍在处理中的口径变更条目（到点即视为已生效）
+  function pendingRuleChanges(task) {
+    const list = Array.isArray(task && task.ruleChanges) ? task.ruleChanges : [];
+    return list.filter((item) => Date.now() - Number(item.ruleAt || 0) < RULE_CHANGE_MS);
+  }
+
+  // 任务完成页头部状态：口径变更中时同步显示，避免与图谱里的「变更中」不一致
+  function renderDoneSummary() {
+    const task = activeTask();
+    const changing = Boolean(task && pendingRuleChanges(task).length);
+    const badge = $('#acDoneState');
+    const text = $('#acDoneStateText');
+    if (text) text.textContent = changing ? '口径变更中' : '任务已完成';
+    if (badge) badge.classList.toggle('is-changing', changing);
   }
 
   // 标题旁的口径变更徽标：处理中 / 已生效，悬停显示提交或生效时间
@@ -2012,21 +2033,31 @@
     badge.title = running ? `环节口径变更处理中，预计 3 分钟内生效\n提交时间 ${stamp}` : `环节口径变更已生效\n生效时间 ${stamp}`;
   }
 
-  // 变更任务到点后自动结算：任务状态与节点状态同步切换为已生效
+  // 变更到点后自动结算：任务状态回落到变更前，图谱按新口径直接刷新
   function startRuleTicker() {
     if (ruleTimer) return;
     ruleTimer = setInterval(() => {
-      const pending = state.tasks.some((task) => task.stage === 'rule' && task.status === '口径变更中');
-      if (!pending) { clearInterval(ruleTimer); ruleTimer = 0; return; }
+      // 只要任务上还挂着变更条目就继续跑，是否到点由下面对比处理（不能用「仍未到点」判断，否则到点那一刻就提前退出了）
+      const hasEntries = state.tasks.some((task) => Array.isArray(task.ruleChanges) && task.ruleChanges.length);
+      if (!hasEntries) { clearInterval(ruleTimer); ruleTimer = 0; return; }
       let changed = false;
       state.tasks.forEach((task) => {
-        if (task.stage !== 'rule' || task.status !== '口径变更中') return;
-        if (Date.now() - Number(task.ruleAt || 0) < RULE_CHANGE_MS) return;
-        task.status = '口径已生效';
+        const list = Array.isArray(task.ruleChanges) ? task.ruleChanges : [];
+        if (!list.length) return;
+        // 只保留仍在处理中的条目；已到点的从待处理列表里移除
+        const stillPending = list.filter((item) => Date.now() - Number(item.ruleAt || 0) < RULE_CHANGE_MS);
+        if (stillPending.length === list.length) return;
+        task.ruleChanges = stillPending;
+        if (!stillPending.length) {
+          // 全部变更已生效，任务状态恢复
+          task.status = task.statusBeforeRule || '已完成';
+          delete task.statusBeforeRule;
+        }
         changed = true;
       });
       if (changed) {
         renderTaskList();
+        renderDoneSummary();
         renderEmbeddedGraph();
         renderNodeRuleStatus();
         // 变更生效即按新口径重新上链：若当前打开的是同一环节，企业清单同步刷新
@@ -2036,7 +2067,7 @@
           state.drawerPage = 1;
           renderDrawerCompanies();
         }
-        toast('环节口径变更已生效，企业清单已按新规则更新');
+        toast('环节口径变更已生效，图谱与企业清单已按新规则更新');
       } else {
         renderNodeRuleStatus();
       }
