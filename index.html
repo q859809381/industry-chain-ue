@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="assets/css/auth.css?v=202611260945" />
     <link rel="stylesheet" href="assets/css/prd-drawer.css?v=202611301115" />
     <link rel="stylesheet" href="assets/css/user-center.css?v=202611261012" />
-    <link rel="stylesheet" href="assets/css/ai-chain.css?v=202612080925" />
+    <link rel="stylesheet" href="assets/css/ai-chain.css?v=202612091435" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -713,14 +713,31 @@
                     <div class="ac-task-complete" id="acTaskComplete" hidden>
                       <div class="ac-task-summary">
                         <div class="ac-task-summary-main"><div class="ac-task-summary-title"><span class="ac-task-success" id="acDoneState"><svg class="ui-icon"><use href="#icon-check"></use></svg><span id="acDoneStateText">任务已完成</span></span><h3 id="acDoneTitle">产业链图谱</h3></div><p>任务编号 <b id="acDoneId">—</b> · 提交时间 <b id="acDoneTime">—</b></p></div>
-                        <div class="ac-task-actions"><button class="ac-btn" type="button" id="acDoneExport"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出 Excel</button><button class="ac-btn primary" type="button" id="acDoneReport">查看报告</button></div>
+                        <div class="ac-task-actions"><button class="ac-btn primary" type="button" id="acDoneReport">查看报告</button></div>
                       </div>
                       <div class="ac-task-graph">
                         <section class="graph-board ac-embedded-graph" id="acEmbeddedGraph" aria-label="产业链全景图谱">
-                          <div class="map-meta">
-                            <div class="node-search-bar" id="acMapSearchBar"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" id="acMapSearch" placeholder="搜索产业环节，命中高亮" autocomplete="off" /><span class="node-search-status" id="acMapSearchStatus"></span></div>
+                          <div class="ac-graph-topbar">
+                            <div class="ac-graph-tabs" role="tablist" aria-label="图谱与清单切换">
+                              <button class="ac-graph-tab is-active" type="button" role="tab" aria-selected="true" data-task-graph-tab="graph">产业图谱</button>
+                              <button class="ac-graph-tab" type="button" role="tab" aria-selected="false" data-task-graph-tab="company">上链企业清单</button>
+                            </div>
+                            <div class="ac-graph-tools">
+                              <div class="node-search-bar" id="acMapSearchBar" data-done-tool="graph"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" id="acMapSearch" placeholder="搜索产业环节，命中高亮" autocomplete="off" /><span class="node-search-status" id="acMapSearchStatus"></span></div>
+                              <button class="ac-graph-action primary" type="button" id="acMapExport" data-done-tool="graph"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出图谱</button>
+                              <button class="ac-graph-action is-text" type="button" id="acChainClear" data-done-tool="company">清空筛选</button>
+                              <div class="drawer-search ac-chain-search" id="acChainSearchWrap" data-done-tool="company"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" id="acChainSearch" placeholder="搜索企业名称" autocomplete="off" /></div>
+                              <button class="ac-graph-action primary" type="button" id="acChainExport" data-done-tool="company"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出清单</button>
+                            </div>
                           </div>
-                          <div class="ac-map-scroll" id="acMapScroll"></div>
+                          <div class="ac-graph-pane" data-task-graph-pane="graph">
+                            <div class="ac-map-scroll" id="acMapScroll"></div>
+                          </div>
+                          <div class="ac-graph-pane" data-task-graph-pane="company" hidden>
+                            <div class="ac-chain-head"><div class="ac-filter-bar" id="acChainFilters" role="group" aria-label="企业筛选"></div></div>
+                            <div class="ac-chain-list" id="acChainList"></div>
+                            <div class="ac-chain-pager search-result-pager" id="acChainPager"></div>
+                          </div>
                           <div class="graph-view-dock ac-map-viewdock" id="acMapDock">
                             <div class="graph-minimap ac-map-minimap" id="acMapMinimapBox" aria-label="图谱鸟瞰图">
                               <div class="graph-minimap-stage ac-map-minimap-stage" id="acMapMinimapStage"><canvas class="graph-minimap-canvas ac-map-minimap-canvas" id="acMapMinimapCanvas"></canvas><div class="graph-minimap-viewport ac-map-minimap-viewport" id="acMapMinimapViewport"></div></div>
@@ -732,7 +749,7 @@
                               <button class="graph-view-tool" type="button" id="acMapReset" aria-label="恢复默认视图" title="恢复默认视图"><svg class="ui-icon"><use href="#icon-refresh"></use></svg></button>
                             </div>
                           </div>
-                          <div class="graph-board-footer" id="acMapFoot"></div>
+                          <div class="graph-board-footer" id="acMapFoot" data-done-tool="graph"></div>
                         </section>
                       </div>
                     </div>
@@ -1065,7 +1082,7 @@
             <div class="drawer-filter-summary"><span id="acDrawerSummary">显示 0 / 0 家</span><button class="text-button" type="button" id="acDrawerClear">清空筛选</button></div>
           </div>
           <div class="company-list" id="acNodeDrawerList"></div>
-          <div class="ac-list-pager" id="acDrawerPager"><span class="ac-pager-info" id="acDrawerPagerInfo">共 0 家 · 每页 20 条</span><div class="ac-pager-nav" id="acDrawerPagerNav"></div><button class="ac-pager-export" type="button" id="acNodeDrawerExport" title="导出当前筛选结果的全部企业清单"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出清单</button></div>
+          <div class="ac-list-pager" id="acDrawerPager"><button class="ac-pager-export" type="button" id="acNodeDrawerExport" title="导出当前筛选结果的全部企业清单"><svg class="ui-icon mini"><use href="#icon-download"></use></svg>导出清单</button><div class="ac-pager-nav" id="acDrawerPagerNav"></div></div>
         </div>
       </aside>
     </div>
@@ -1085,15 +1102,11 @@
             <div class="ac-rule-view-item full"><span>定义</span><p data-rule-view="definition">—</p></div>
             <div class="ac-rule-view-item"><span>纳入</span><p data-rule-view="include">—</p></div>
             <div class="ac-rule-view-item"><span>排除</span><p data-rule-view="exclude">—</p></div>
-            <div class="ac-rule-view-item"><span>兄弟区分</span><p data-rule-view="sibling">—</p></div>
-            <div class="ac-rule-view-item"><span>识别依据</span><p data-rule-view="identify">—</p></div>
           </div>
           <div class="ac-node-rule-grid" id="acNodeRuleEditGrid" hidden>
             <label class="full"><span>定义</span><textarea rows="3" data-node-rule="definition" placeholder="请输入该环节的定义"></textarea></label>
             <label><span>纳入</span><textarea rows="3" data-node-rule="include" placeholder="请输入纳入主体范围"></textarea></label>
             <label><span>排除</span><textarea rows="3" data-node-rule="exclude" placeholder="请输入排除主体范围"></textarea></label>
-            <label><span>兄弟区分</span><textarea rows="3" data-node-rule="sibling" placeholder="请输入与相邻环节的区分口径"></textarea></label>
-            <label><span>识别依据</span><textarea rows="3" data-node-rule="identify" placeholder="请输入识别依据"></textarea></label>
           </div>
         </div>
         <div class="ac-modal-foot ac-node-rule-modal-foot">
@@ -1101,7 +1114,7 @@
           <div class="ac-node-rule-modal-actions">
             <button class="ac-btn" type="button" id="acNodeRuleModalClose">关闭</button>
             <button class="ac-btn" type="button" id="acNodeRuleEdit">编辑</button>
-            <button class="ac-btn primary" type="button" id="acNodeRuleSubmit" hidden>提交变更任务</button>
+            <button class="ac-btn primary" type="button" id="acNodeRuleSubmit" hidden>提交变更</button>
           </div>
         </div>
       </div>
@@ -1153,6 +1166,6 @@
     <script src="assets/js/core/user-center.js?v=202611261645"></script>
     <script src="docs/prd-content.js?v=202611301145"></script>
     <script src="assets/js/core/prd-drawer.js?v=202612040935"></script>
-    <script src="assets/js/core/ai-chain.js?v=202612080925"></script>
+    <script src="assets/js/core/ai-chain.js?v=202612091435"></script>
   </body>
 </html>

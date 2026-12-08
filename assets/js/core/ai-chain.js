@@ -29,9 +29,19 @@
     personalFiles: [],
     drawerNodeId: '',
     drawerBranchKey: '',
+    drawerNodePath: '',
     drawerCompanies: [],
     drawerFilter: {},
     drawerPage: 1,
+    // 任务完成页右侧页签：graph=产业图谱，company=整链上链企业清单
+    doneTab: 'graph',
+    chainCompanies: [],
+    chainVisible: [],
+    chainFilter: {},
+    chainPage: 1,
+    // 上链企业清单的「产业链环节」树形筛选：展开态与搜索关键词
+    chainNodeExpanded: new Set(),
+    chainNodeKeyword: '',
     ruleEditing: false,
     ruleNodeId: '',
     drawerVisibleCompanies: [],
@@ -1680,6 +1690,15 @@
     $('#acDoneTime').textContent = task.time;
     renderDoneSummary();
     renderEmbeddedGraph();
+    // 换了任务/图谱，整链企业清单需按最新节点重建，并回到默认的「产业图谱」页签
+    state.chainCompanies = makeChainCompanies();
+    state.chainPage = 1;
+    state.chainFilter = {};
+    state.chainNodeExpanded.clear();
+    state.chainNodeKeyword = '';
+    const search = $('#acChainSearch');
+    if (search) search.value = '';
+    setDoneTab('graph');
   }
 
   // 打开指定任务快照对应的研报（任务完成页与加载页均可复用）
@@ -1855,41 +1874,68 @@
     const nodeName = nodeDisplayName(node) || '该环节';
     // 口径变更生效后，按新的 ruleAt 重新生成企业池，体现「重新上链后企业清单更新」
     const hash = [...String(node.id)].reduce((sum, char) => sum + char.charCodeAt(0), 0) + (Number(node.ruleAt) || 0) % 997;
+    return DRAWER_COMPANY_NAMES.map((name, index) => companyRecord(name, hash + index, nodeName));
+  }
+
+  // 单条企业记录：环节清单与整链清单共用同一套字段生成规则，保证两处展示内容一致
+  function companyRecord(name, seed, nodeName) {
+    const region = DRAWER_REGIONS[seed % DRAWER_REGIONS.length];
+    const suffix = 1000 + ((seed * (seed + 3)) % 8999);
+    const year = 2008 + (seed % 16);
+    const month = 1 + (seed * 3) % 12;
+    const day = 1 + (seed * 7) % 28;
+    // 少量企业缺失联系方式，便于「联系电话 / 联系邮箱」筛选产生差异
+    const hasPhone = seed % 11 !== 0;
+    const hasEmail = seed % 7 !== 0;
+    return {
+      name,
+      province: region.slice(0, 2),
+      city: region.slice(2),
+      district: DRAWER_DISTRICTS[seed % DRAWER_DISTRICTS.length],
+      honors: [DRAWER_HONORS[seed % DRAWER_HONORS.length], DRAWER_HONORS[(seed + 2) % DRAWER_HONORS.length]],
+      phone: hasPhone ? `0${10 + seed % 89}-${6000 + suffix}` : '',
+      email: hasEmail ? `contact${suffix}@example.com` : '',
+      date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      legal: `${DRAWER_SURNAMES[seed % DRAWER_SURNAMES.length]}某`,
+      capitalValue: (2 + seed % 60) * 500,
+      capital: `${(2 + seed % 60) * 500} 万元`,
+      listed: seed % 3 === 0,
+      business: `${nodeName}·${DRAWER_BIZ_TEMPLATES[seed % DRAWER_BIZ_TEMPLATES.length]}`
+    };
+  }
+
+  // 节点完整路径（一级链 / 阶段 / 各层分组 / 末级环节），与抽屉副标题、导出内容口径一致
+  function nodePathLabel(node) {
+    return [node?.l1, ...nodePathParts(node)].filter(Boolean).join(' / ');
+  }
+
+  // 整链上链企业清单：把企业池分配到各末级环节，列表中只展示该企业所在节点名称，导出时才展开为节点路径
+  function makeChainCompanies() {
+    const nodes = state.nodes.filter((node) => nodeDisplayName(node));
+    if (!nodes.length) return [];
+    const total = DRAWER_COMPANY_NAMES.length;
     return DRAWER_COMPANY_NAMES.map((name, index) => {
-      const seed = hash + index;
-      const region = DRAWER_REGIONS[seed % DRAWER_REGIONS.length];
-      const suffix = 1000 + ((hash * (index + 3)) % 8999);
-      const year = 2008 + (seed % 16);
-      const month = 1 + (seed * 3) % 12;
-      const day = 1 + (seed * 7) % 28;
-      // 少量企业缺失联系方式，便于「联系电话 / 联系邮箱」筛选产生差异
-      const hasPhone = seed % 11 !== 0;
-      const hasEmail = seed % 7 !== 0;
-      return {
-        name,
-        province: region.slice(0, 2),
-        city: region.slice(2),
-        district: DRAWER_DISTRICTS[seed % DRAWER_DISTRICTS.length],
-        honors: [DRAWER_HONORS[seed % DRAWER_HONORS.length], DRAWER_HONORS[(seed + 2) % DRAWER_HONORS.length]],
-        phone: hasPhone ? `0${10 + seed % 89}-${6000 + suffix}` : '',
-        email: hasEmail ? `contact${suffix}@example.com` : '',
-        date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-        legal: `${DRAWER_SURNAMES[seed % DRAWER_SURNAMES.length]}某`,
-        capitalValue: (2 + seed % 60) * 500,
-        capital: `${(2 + seed % 60) * 500} 万元`,
-        listed: seed % 3 === 0,
-        business: `${nodeName}·${DRAWER_BIZ_TEMPLATES[seed % DRAWER_BIZ_TEMPLATES.length]}`
-      };
+      const node = nodes[Math.min(nodes.length - 1, Math.floor((index * nodes.length) / total))];
+      const nodeName = nodeDisplayName(node) || '该环节';
+      const hash = [...String(node.id)].reduce((sum, char) => sum + char.charCodeAt(0), 0) + (Number(node.ruleAt) || 0) % 997;
+      // nodeKey 与「产业链环节」树的分组路径同构（上游/核心零部件/精密减速器），供环节筛选比对
+      const nodeKey = nodePathParts(node).filter(Boolean).join('/');
+      return { ...companyRecord(name, hash + index, nodeName), nodeId: node.id, nodeName, nodeKey, nodePath: nodePathLabel(node) };
     });
   }
 
   // 列表编号跨页连续：传入当前页起始序号
-  function drawerTableHtml(companies, offset = 0) {
-    const head = `<thead><tr><th class="col-index">序号</th><th class="col-company">企业名称</th><th class="col-nodes">关联节点</th><th class="col-honor">企业荣誉</th><th class="col-phone">联系电话</th><th class="col-email">联系邮箱</th><th class="col-date">成立日期</th><th class="col-legal">法定代表人</th><th class="col-capital">注册资本</th><th class="col-region">省份</th><th class="col-region">城市</th><th class="col-region">区县</th></tr></thead>`;
+  // 环节抽屉的清单只表示「与该环节相关」，不展示关联节点列；
+  // 完成页「上链企业清单」页签需要展示关联节点，故用 options.showNode 控制，内容只放节点名称
+  function drawerTableHtml(companies, offset = 0, options = {}) {
+    const showNode = Boolean(options.showNode);
+    const nodeHead = showNode ? '<th class="col-node">关联节点</th>' : '';
+    const head = `<thead><tr><th class="col-index">序号</th><th class="col-company">企业名称</th>${nodeHead}<th class="col-honor">企业荣誉</th><th class="col-phone">联系电话</th><th class="col-email">联系邮箱</th><th class="col-date">成立日期</th><th class="col-legal">法定代表人</th><th class="col-capital">注册资本</th><th class="col-region">省份</th><th class="col-region">城市</th><th class="col-region">区县</th></tr></thead>`;
     const body = companies.map((company, index) => {
       const phone = company.phone ? escapeHtml(company.phone) : '<span class="ac-cell-empty">—</span>';
       const email = company.email ? escapeHtml(company.email) : '<span class="ac-cell-empty">—</span>';
-      return `<tr><td class="cell-index">${String(offset + index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-drawer-company="${escapeHtml(company.name)}" title="查看企业详情">${escapeHtml(company.name)}</button><div class="company-name-tags"><span class="table-tag status">在营</span>${company.listed ? '<span class="table-tag listed">已上市</span>' : ''}</div></td><td class="cell-center">1 个</td><td><div class="table-honor"><span class="honor-chip" title="${escapeHtml(company.honors.join('、'))}">${escapeHtml(company.honors[0])}</span><span class="honor-chip">+${company.honors.length - 1}</span></div></td><td>${phone}</td><td>${email}</td><td class="cell-date">${escapeHtml(company.date)}</td><td class="cell-legal">${escapeHtml(company.legal)}</td><td class="cell-capital">${escapeHtml(company.capital)}</td><td class="cell-region">${escapeHtml(company.province)}</td><td class="cell-region">${escapeHtml(company.city)}</td><td class="cell-region">${escapeHtml(company.district)}</td></tr>`;
+      const nodeCell = showNode ? `<td class="cell-node" title="${escapeHtml(company.nodePath || company.nodeName || '')}">${escapeHtml(company.nodeName || '—')}</td>` : '';
+      return `<tr><td class="cell-index">${String(offset + index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-drawer-company="${escapeHtml(company.name)}" title="查看企业详情">${escapeHtml(company.name)}</button><div class="company-name-tags"><span class="table-tag status">在营</span>${company.listed ? '<span class="table-tag listed">已上市</span>' : ''}</div></td>${nodeCell}<td><div class="table-honor"><span class="honor-chip" title="${escapeHtml(company.honors.join('、'))}">${escapeHtml(company.honors[0])}</span><span class="honor-chip">+${company.honors.length - 1}</span></div></td><td>${phone}</td><td>${email}</td><td class="cell-date">${escapeHtml(company.date)}</td><td class="cell-legal">${escapeHtml(company.legal)}</td><td class="cell-capital">${escapeHtml(company.capital)}</td><td class="cell-region">${escapeHtml(company.province)}</td><td class="cell-region">${escapeHtml(company.city)}</td><td class="cell-region">${escapeHtml(company.district)}</td></tr>`;
     }).join('');
     return `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>`;
   }
@@ -1908,10 +1954,11 @@
   /* ============ 环节口径：只读查看 → 编辑 → 提交变更任务 ============ */
   // 口径变更任务的处理时长（原型内模拟几分钟）
   const RULE_CHANGE_MS = 3 * 60 * 1000;
-  const RULE_KEYS = ['definition', 'include', 'exclude', 'sibling', 'identify'];
+  // 环节口径只保留定义 / 纳入 / 排除三项，兄弟区分与识别依据不再对外展示
+  const RULE_KEYS = ['definition', 'include', 'exclude'];
   let ruleTimer = 0;
 
-  // 五项口径：节点已有值优先，缺失时用兜底文案补齐，保证查看态不为空
+  // 三项口径：节点已有值优先，缺失时用兜底文案补齐，保证查看态不为空
   function nodeRuleValues(node) {
     const values = {};
     RULE_KEYS.forEach((key) => {
@@ -1958,7 +2005,7 @@
     const tip = $('#acNodeRuleTip');
     if (tip) {
       tip.textContent = state.ruleEditing
-        ? '提交后将生成一条口径变更任务，处理约需 3 分钟，完成后自动生效。'
+        ? '提交后本次任务转为「口径变更中」，处理约需 3 分钟，完成后图谱自动更新。'
         : '当前为只读查看，如需调整请点击「编辑」';
       tip.classList.toggle('is-warn', state.ruleEditing);
     }
@@ -1969,9 +2016,10 @@
     if (!node) return;
     const values = {};
     $$('#acNodeRuleModal [data-node-rule]').forEach((field) => { values[field.dataset.nodeRule] = field.value.trim(); });
-    if (RULE_KEYS.some((key) => !values[key])) { toast('请完整填写五项环节口径'); return; }
+    if (RULE_KEYS.some((key) => !values[key])) { toast('请完整填写三项环节口径'); return; }
     const ruleAt = Date.now();
-    Object.assign(node, values, { anchor: values.identify, ruleAt });
+    // 主体锚点沿用节点原值，不再由识别依据派生
+    Object.assign(node, values, { ruleAt });
     const nodeName = nodeDisplayName(node) || node.id;
     // 口径变更不发新任务：直接挂在当前任务下，任务状态改为「口径变更中」
     const task = activeTask();
@@ -2067,6 +2115,9 @@
           state.drawerPage = 1;
           renderDrawerCompanies();
         }
+        // 整链企业清单同样按新口径重建，保持一致
+        state.chainCompanies = makeChainCompanies();
+        if (state.doneTab === 'company') renderChainCompanies();
         toast('环节口径变更已生效，图谱与企业清单已按新规则更新');
       } else {
         renderNodeRuleStatus();
@@ -2092,11 +2143,10 @@
     ['gt10', '10 年以上', 10, Infinity]
   ];
 
-  function drawerFilterDefs() {
-    const companies = state.drawerCompanies;
+  function drawerFilterDefs(companies = state.drawerCompanies, host = 'drawer') {
     const regions = [...new Set(companies.map((item) => `${item.province}${item.city}`))].sort();
     const honors = [...new Set(companies.flatMap((item) => item.honors))].sort();
-    return [
+    const defs = [
       { key: 'region', label: '所属地区', empty: '全部地区', mode: 'multi', options: regions.map((value) => [value, value]) },
       { key: 'listed', label: '是否上市', empty: '不限', mode: 'single', options: [['all', '不限'], ['yes', '已上市'], ['no', '未上市']] },
       { key: 'honor', label: '企业荣誉', empty: '全部', mode: 'multi', options: honors.map((value) => [value, value]) },
@@ -2105,7 +2155,107 @@
       { key: 'found', label: '成立日期', empty: '不限', mode: 'multi', options: FOUND_RANGES.map(([value, label]) => [value, label]) },
       { key: 'capital', label: '注册资本', empty: '不限', mode: 'multi', options: CAPITAL_RANGES.map(([value, label]) => [value, label]) }
     ];
+    // 整链清单额外提供「产业链环节」树形筛选（阶段 / 分组 / 末级环节，可搜索）
+    if (host === 'chain') defs.unshift({ key: 'node', label: '产业链环节', empty: '全部环节', mode: 'multi', tree: true, options: [] });
+    return defs;
   }
+
+  /* ---------- 产业链环节树：阶段 → 各层分组 → 末级环节 ---------- */
+  // 展开态与搜索词放在 state 上，切页签或重渲染不丢
+  function chainNodeTreeRows() {
+    const leafCount = new Map();
+    state.chainCompanies.forEach((company) => leafCount.set(company.nodeId, (leafCount.get(company.nodeId) || 0) + 1));
+    const stages = new Map();
+    state.nodes.forEach((node) => {
+      const parts = nodePathParts(node).filter(Boolean);
+      if (parts.length < 2) return;
+      const stage = parts[0];
+      if (!stages.has(stage)) stages.set(stage, { children: new Map(), leaves: [] });
+      let cursor = stages.get(stage);
+      const rest = parts.slice(1);
+      rest.forEach((part, index) => {
+        if (index === rest.length - 1) { cursor.leaves.push({ node, label: part }); return; }
+        if (!cursor.children.has(part)) cursor.children.set(part, { children: new Map(), leaves: [] });
+        cursor = cursor.children.get(part);
+      });
+    });
+    const rows = [];
+    const walk = (entry, parentPath, level, ancestors) => {
+      entry.children.forEach((child, name) => {
+        const path = [...parentPath, name];
+        const key = `G:${path.join('/')}`;
+        const row = { key, label: name, level, path, pathText: path.join(' / '), ancestors: [...ancestors], isGroup: true, count: 0 };
+        rows.push(row);
+        const start = rows.length;
+        walk(child, path, level + 1, [...ancestors, key]);
+        // 分组计数 = 子树末级环节的企业数之和（跳过嵌套分组，避免重复累加）
+        row.count = rows.slice(start).reduce((sum, item) => sum + (item.isGroup ? 0 : item.count), 0);
+      });
+      entry.leaves.forEach(({ node, label }) => {
+        const path = [...parentPath, label];
+        rows.push({ key: `L:${node.id}`, label, level, path, pathText: path.join(' / '), ancestors: [...ancestors], isGroup: false, count: leafCount.get(node.id) || 0, nodeId: node.id });
+      });
+    };
+    // 阶段（上游 / 中游 / 下游…）本身也是一级分组，层级与产业图谱模块的区域树一致
+    stages.forEach((entry, stage) => {
+      const key = `G:${stage}`;
+      const row = { key, label: stage, level: 0, path: [stage], pathText: stage, ancestors: [], isGroup: true, count: 0 };
+      rows.push(row);
+      const start = rows.length;
+      walk(entry, [stage], 1, [key]);
+      row.count = rows.slice(start).reduce((sum, item) => sum + (item.isGroup ? 0 : item.count), 0);
+    });
+    return rows;
+  }
+
+  // 企业是否落在所选环节范围内：命中末级环节本身，或位于所选分组之下
+  function chainNodeMatch(company, selected) {
+    if (!selected || !selected.size) return true;
+    const path = company.nodeKey || '';
+    return [...selected].some((key) => {
+      if (key.startsWith('L:')) return key.slice(2) === company.nodeId;
+      const groupPath = key.slice(2);
+      return path === groupPath || path.startsWith(`${groupPath}/`);
+    });
+  }
+
+  function chainNodePanelHtml() {
+    const keyword = state.chainNodeKeyword;
+    return `<div class="filter-panel-search"><svg class="ui-icon mini"><use href="#icon-search"></use></svg><input type="search" data-tree-search="node" placeholder="搜索环节/节点" autocomplete="off" value="${escapeHtml(keyword)}" /></div><div class="filter-option-list" data-tree-list="node">${chainNodeListHtml()}</div><div class="filter-panel-foot"><button type="button" class="filter-panel-reset" data-tree-reset="node">重置</button><button type="button" class="filter-panel-done" data-tree-done="node">完成</button></div>`;
+  }
+
+  function chainNodeListHtml() {
+    const selected = state.chainFilter.node instanceof Set ? state.chainFilter.node : new Set();
+    const rows = chainNodeTreeRows();
+    const keyword = String(state.chainNodeKeyword || '').trim().toLowerCase();
+    if (keyword) {
+      // 搜索时平铺命中项，命中分组时用完整路径做提示
+      const matched = rows.filter((row) => row.label.toLowerCase().includes(keyword) || row.pathText.toLowerCase().includes(keyword));
+      if (!matched.length) return '<div class="filter-option-empty">没有匹配的环节</div>';
+      return matched.map((row) => renderChainNodeRow(row, selected, true)).join('');
+    }
+    const visible = rows.filter((row) => row.ancestors.every((key) => state.chainNodeExpanded.has(key)));
+    if (!visible.length) return '<div class="filter-option-empty">暂无可选环节</div>';
+    return visible.map((row) => renderChainNodeRow(row, selected, false)).join('');
+  }
+
+  function renderChainNodeRow(row, selected, searching) {
+    const checked = selected.has(row.key);
+    // 子级有选中而自身未选时显示半选态，避免误以为该分组完全没筛
+    const partial = !checked && row.isGroup && chainNodeDescendantChecked(row.key, selected);
+    const toggle = row.isGroup
+      ? `<button type="button" class="filter-tree-toggle${state.chainNodeExpanded.has(row.key) ? ' is-open' : ''}" data-tree-toggle="${escapeHtml(row.key)}" aria-label="${state.chainNodeExpanded.has(row.key) ? '收起下级' : '展开下级'}" aria-expanded="${state.chainNodeExpanded.has(row.key)}"></button>`
+      : '<span class="filter-tree-toggle is-empty" aria-hidden="true"></span>';
+    const level = searching ? 0 : Math.min(row.level, 2);
+    return `<div class="filter-tree-row" data-level="${level}">${toggle}<button type="button" class="filter-option${checked ? ' is-checked' : ''}${partial ? ' is-partial' : ''}" data-tree-option="${escapeHtml(row.key)}" title="${escapeHtml(row.pathText)}"><span class="filter-option-box" aria-hidden="true"></span><span class="filter-option-label">${escapeHtml(row.label)}</span><em class="filter-option-count">${row.count}</em></button></div>`;
+  }
+
+  function chainNodeDescendantChecked(key, selected) {
+    const prefixGroup = key.startsWith('G:') ? `${key.slice(2)}/` : '';
+    if (!prefixGroup) return false;
+    return [...selected].some((item) => item.startsWith('L:') ? false : item.slice(2).startsWith(prefixGroup));
+  }
+
 
   // 各筛选项的默认值：多选为空集，单选为 all
   function drawerFilterInitial(def) {
@@ -2123,142 +2273,236 @@
     return labels.length > 1 ? `${labels[0]} 等 ${labels.length} 项` : labels[0];
   }
 
-  function renderDrawerFilters() {
-    const box = $('#acDrawerFilters');
+  /* 筛选下拉：同一套控件服务「环节抽屉企业清单」与「整链上链企业清单」，仅数据源与容器不同 */
+  const FILTER_HOSTS = {
+    drawer: { box: '#acDrawerFilters', render: () => renderDrawerCompanies(), companies: () => state.drawerCompanies, filter: () => state.drawerFilter },
+    chain: { box: '#acChainFilters', render: () => renderChainCompanies(), companies: () => state.chainCompanies, filter: () => state.chainFilter }
+  };
+
+  function renderFilterBar(host) {
+    const ctx = FILTER_HOSTS[host];
+    const box = $(ctx.box);
     if (!box) return;
-    const defs = drawerFilterDefs();
-    // 清理已不存在的选项（换节点后地区/荣誉可能变化）
+    const filter = ctx.filter();
+    const defs = drawerFilterDefs(ctx.companies(), host);
+    // 清理已不存在的选项（换节点 / 换链路后地区、荣誉可能变化）
     defs.forEach((def) => {
-      const current = state.drawerFilter[def.key];
+      // 首次渲染或筛选状态被重置时补上默认值（多选空集 / 单选 all）
+      if (filter[def.key] === undefined) filter[def.key] = drawerFilterInitial(def);
+      // 树形筛选的选项由节点树动态生成，不做「选项已不存在」的清理
+      if (def.tree) return;
+      const current = filter[def.key];
       if (def.mode === 'multi') {
         const valid = new Set(def.options.map(([key]) => key));
         [...current].forEach((key) => { if (!valid.has(key)) current.delete(key); });
       } else if (!def.options.some(([key]) => key === current)) {
-        state.drawerFilter[def.key] = 'all';
+        filter[def.key] = 'all';
       }
     });
     box.innerHTML = defs.map((def) => {
-      const value = state.drawerFilter[def.key];
+      const value = filter[def.key];
       const active = drawerFilterActive(def, value);
+      if (def.tree) {
+        // 树形筛选（产业链环节）：面板内自带搜索与「重置 / 完成」，选项由 tree 渲染函数提供
+        const label = active ? `${[...value].length} 个环节` : def.empty;
+        return `<div class="filter-dropdown" data-ac-filter="${def.key}"><button class="filter-drop-trigger${active ? ' is-active' : ''}" type="button" data-ac-filter-trigger="${def.key}" aria-haspopup="listbox" aria-expanded="false"><span class="filter-drop-name">${escapeHtml(def.label)}</span><b class="filter-drop-value">${escapeHtml(label)}</b><i class="filter-drop-caret" aria-hidden="true"></i></button><div class="filter-drop-panel is-tree" hidden>${chainNodePanelHtml()}</div></div>`;
+      }
       const options = def.options.map(([key, label]) => {
         const checked = def.mode === 'multi' ? value.has(key) : value === key;
         return `<button class="filter-option${checked ? ' is-checked' : ''}" type="button" data-ac-filter-option="${def.key}" data-value="${escapeHtml(key)}"><span class="filter-option-box"></span><span class="filter-option-label">${escapeHtml(label)}</span></button>`;
       }).join('');
       return `<div class="filter-dropdown" data-ac-filter="${def.key}"><button class="filter-drop-trigger${active ? ' is-active' : ''}" type="button" data-ac-filter-trigger="${def.key}" aria-haspopup="listbox" aria-expanded="false"><span class="filter-drop-name">${escapeHtml(def.label)}</span><b class="filter-drop-value">${escapeHtml(drawerFilterLabel(def, value))}</b><i class="filter-drop-caret" aria-hidden="true"></i></button><div class="filter-drop-panel" hidden><div class="filter-option-list">${options}</div></div></div>`;
     }).join('');
-    bindDrawerFilterEvents();
-    syncDrawerFilterTriggers();
+    bindFilterEvents(host);
+    syncFilterTriggers(host);
   }
 
-  function syncDrawerFilterTriggers() {
-    const defs = drawerFilterDefs();
-    defs.forEach((def) => {
-      const value = state.drawerFilter[def.key];
-      const trigger = $(`#acDrawerFilters [data-ac-filter-trigger="${def.key}"]`);
+  function syncFilterTriggers(host) {
+    const ctx = FILTER_HOSTS[host];
+    const filter = ctx.filter();
+    drawerFilterDefs(ctx.companies(), host).forEach((def) => {
+      const value = filter[def.key];
+      const trigger = $(`${ctx.box} [data-ac-filter-trigger="${def.key}"]`);
       if (!trigger) return;
       trigger.classList.toggle('is-active', drawerFilterActive(def, value));
       const label = trigger.querySelector('.filter-drop-value');
-      if (label) label.textContent = drawerFilterLabel(def, value);
+      if (label) label.textContent = def.tree ? (drawerFilterActive(def, value) ? `${value.size} 个环节` : def.empty) : drawerFilterLabel(def, value);
     });
   }
 
-  function closeDrawerFilterPanels(except) {
-    $$('#acDrawerFilters .filter-drop-panel').forEach((panel) => {
-      if (except && panel.parentElement === except) return;
-      panel.hidden = true;
-    });
-    $$('#acDrawerFilters .filter-drop-trigger').forEach((trigger) => {
-      if (except && trigger.closest('.filter-dropdown') === except) return;
-      trigger.setAttribute('aria-expanded', 'false');
+  // 重渲染筛选条后重新展开环节树面板（勾选 / 重置后保持展开，便于继续操作）
+  function openNodePanel(host, keyword) {
+    const box = FILTER_HOSTS[host].box;
+    const wrap = $(`${box} [data-ac-filter="node"]`);
+    if (!wrap) return;
+    const panel = wrap.querySelector('.filter-drop-panel');
+    if (!panel) return;
+    panel.hidden = false;
+    wrap.querySelector('[data-ac-filter-trigger]')?.setAttribute('aria-expanded', 'true');
+    positionFilterPanel(wrap);
+    const search = panel.querySelector('[data-tree-search="node"]');
+    if (search && keyword !== undefined && search.value !== keyword) search.value = keyword;
+  }
+
+  function closeFilterPanels(except, host = '') {    const boxes = host ? [FILTER_HOSTS[host].box] : Object.values(FILTER_HOSTS).map((item) => item.box);
+    boxes.forEach((selector) => {
+      $$(`${selector} .filter-drop-panel`).forEach((panel) => {
+        if (except && panel.parentElement === except) return;
+        panel.hidden = true;
+      });
+      $$(`${selector} .filter-drop-trigger`).forEach((trigger) => {
+        if (except && trigger.closest('.filter-dropdown') === except) return;
+        trigger.setAttribute('aria-expanded', 'false');
+      });
     });
   }
 
-  // 靠右的下拉展开后可能超出抽屉边界，改为右对齐（is-flipped）
-  function positionDrawerFilterPanel(wrap) {
+  // 靠右的下拉展开后可能超出容器边界，改为右对齐（is-flipped）
+  function positionFilterPanel(wrap) {
     const panel = wrap.querySelector('.filter-drop-panel');
     if (!panel) return;
     panel.classList.remove('is-flipped');
     const rect = panel.getBoundingClientRect();
-    const drawer = wrap.closest('.node-drawer') || wrap.closest('.ac-node-drawer');
-    const boundary = drawer ? drawer.getBoundingClientRect().right : window.innerWidth;
-    if (rect.right > boundary - 14) panel.classList.add('is-flipped');
+    const boundary = wrap.closest('.node-drawer, .ac-node-drawer, .ac-graph-pane, .ac-embedded-graph');
+    const right = boundary ? boundary.getBoundingClientRect().right : window.innerWidth;
+    if (rect.right > right - 14) panel.classList.add('is-flipped');
   }
 
-  let drawerFilterBound = false;
-  function bindDrawerFilterEvents() {
-    if (drawerFilterBound) return;
-    drawerFilterBound = true;
-    const box = $('#acDrawerFilters');
+  const filterBound = new Set();
+  function bindFilterEvents(host) {
+    if (filterBound.has(host)) return;
+    filterBound.add(host);
+    const ctx = FILTER_HOSTS[host];
+    const box = $(ctx.box);
     if (!box) return;
+    const filter = ctx.filter();
     box.addEventListener('click', (event) => {
       const trigger = event.target.closest('[data-ac-filter-trigger]');
       if (trigger) {
         const wrap = trigger.closest('.filter-dropdown');
         const panel = wrap.querySelector('.filter-drop-panel');
         const willOpen = panel.hidden;
-        closeDrawerFilterPanels(wrap);
+        closeFilterPanels(wrap, host);
         panel.hidden = !willOpen;
         trigger.setAttribute('aria-expanded', String(willOpen));
-        if (willOpen) positionDrawerFilterPanel(wrap);
+        if (willOpen) positionFilterPanel(wrap);
+        return;
+      }
+      // 产业链环节树：展开 / 收起分组
+      const toggle = event.target.closest('[data-tree-toggle]');
+      if (toggle) {
+        const key = toggle.dataset.treeToggle;
+        if (state.chainNodeExpanded.has(key)) state.chainNodeExpanded.delete(key); else state.chainNodeExpanded.add(key);
+        const list = box.querySelector('[data-tree-list="node"]');
+        if (list) list.innerHTML = chainNodeListHtml();
+        return;
+      }
+      // 勾选环节 / 分组
+      const treeOption = event.target.closest('[data-tree-option]');
+      if (treeOption) {
+        const key = treeOption.dataset.treeOption;
+        const current = filter.node instanceof Set ? filter.node : (filter.node = new Set());
+        if (current.has(key)) current.delete(key); else current.add(key);
+        state.chainPage = 1;
+        const searchKeyword = state.chainNodeKeyword;
+        syncFilterTriggers(host);
+        ctx.render();
+        // 勾选后保持面板展开、搜索词与滚动位置不变，便于连续多选
+        renderFilterBar(host);
+        openNodePanel(host, searchKeyword);
+        return;
+      }
+      // 树面板底部：重置 / 完成
+      if (event.target.closest('[data-tree-reset]')) {
+        filter.node = new Set();
+        state.chainNodeKeyword = '';
+        state.chainPage = 1;
+        syncFilterTriggers(host);
+        ctx.render();
+        renderFilterBar(host);
+        openNodePanel(host, '');
+        return;
+      }
+      if (event.target.closest('[data-tree-done]')) {
+        closeFilterPanels(null, host);
         return;
       }
       const option = event.target.closest('[data-ac-filter-option]');
       if (option) {
         const key = option.dataset.acFilterOption;
-        const def = drawerFilterDefs().find((item) => item.key === key);
+        const def = drawerFilterDefs(ctx.companies(), host).find((item) => item.key === key);
         if (!def) return;
         const value = option.dataset.value;
         if (def.mode === 'multi') {
-          const current = state.drawerFilter[key];
+          const current = filter[key];
           if (current.has(value)) current.delete(value); else current.add(value);
         } else {
-          state.drawerFilter[key] = value;
-          closeDrawerFilterPanels();
+          filter[key] = value;
+          closeFilterPanels(null, host);
         }
-        syncDrawerFilterTriggers();
-        renderDrawerFilters();
-        renderDrawerCompanies();
+        syncFilterTriggers(host);
+        renderFilterBar(host);
+        ctx.render();
       }
     });
+    // 树面板内搜索：输入时只重绘列表，不重建整个面板，避免输入框失焦
+    box.addEventListener('input', (event) => {
+      const search = event.target.closest('[data-tree-search]');
+      if (!search) return;
+      state.chainNodeKeyword = search.value;
+      const list = box.querySelector('[data-tree-list="node"]');
+      if (list) list.innerHTML = chainNodeListHtml();
+    });
     document.addEventListener('click', (event) => {
-      if (!event.target.closest('#acDrawerFilters')) closeDrawerFilterPanels();
+      // 面板内点击可能触发整块重渲染，此时 target 已脱离文档，不能再按「点了外面」处理
+      if (!event.target.isConnected) return;
+      if (!event.target.closest(ctx.box)) closeFilterPanels(null, host);
     });
   }
 
-  function drawerCompanyMatch(company, keyword) {
-    const filter = state.drawerFilter;
+  // 抽屉侧沿用原名，内部转调通用实现
+  const renderDrawerFilters = () => renderFilterBar('drawer');
+
+  function companyFilterMatch(company, keyword, filter) {
     const text = [company.name, company.business].join(' ').toLowerCase();
+    if (!filter) return !keyword || text.includes(keyword);
+    // 缺字段时按「不限」处理，避免筛选状态尚未初始化就参与匹配
     if (keyword && !text.includes(keyword)) return false;
-    if (filter.region.size && !filter.region.has(`${company.province}${company.city}`)) return false;
-    if (filter.listed !== 'all' && (filter.listed === 'yes') !== company.listed) return false;
-    if (filter.honor.size && !company.honors.some((honor) => filter.honor.has(honor))) return false;
+    if (filter.node?.size && !chainNodeMatch(company, filter.node)) return false;
+    if (filter.region?.size && !filter.region.has(`${company.province}${company.city}`)) return false;
+    if (filter.listed && filter.listed !== 'all' && (filter.listed === 'yes') !== company.listed) return false;
+    if (filter.honor?.size && !company.honors.some((honor) => filter.honor.has(honor))) return false;
     if (filter.phone === 'yes' && !company.phone) return false;
     if (filter.phone === 'no' && company.phone) return false;
     if (filter.email === 'yes' && !company.email) return false;
     if (filter.email === 'no' && company.email) return false;
-    if (filter.found.size) {
+    if (filter.found?.size) {
       const age = (Date.now() - new Date(`${company.date}T00:00:00`).getTime()) / (365 * 86400000);
       const hit = FOUND_RANGES.some(([key, , min, max]) => filter.found.has(key) && age >= min && age < max);
       if (!hit) return false;
     }
-    if (filter.capital.size) {
+    if (filter.capital?.size) {
       const hit = CAPITAL_RANGES.some(([key, , min, max]) => filter.capital.has(key) && company.capitalValue >= min && company.capitalValue < max);
       if (!hit) return false;
     }
     return true;
   }
 
+  const drawerCompanyMatch = (company, keyword) => companyFilterMatch(company, keyword, state.drawerFilter);
+
   // 分页控件：首页 / 上一页 / 页码 / 下一页 / 末页，仅在有多页时显示
-  function drawerPagerHtml(total) {
+  function pagerHtml(total, currentPage) {
     const pages = Math.ceil(total / DRAWER_PAGE_SIZE);
     if (pages <= 1) return '';
-    const current = Math.min(state.drawerPage, pages);
+    const current = Math.min(currentPage, pages);
     const buttons = [];
     for (let page = 1; page <= pages; page += 1) {
       buttons.push(`<button class="ac-pager-num${page === current ? ' is-active' : ''}" type="button" data-ac-page="${page}" aria-current="${page === current ? 'page' : 'false'}">${page}</button>`);
     }
     return `<button class="ac-pager-step" type="button" data-ac-page="${current - 1}"${current === 1 ? ' disabled' : ''} aria-label="上一页"><svg class="ui-icon mini ac-pager-flip"><use href="#icon-chevron-down"></use></svg></button>${buttons.join('')}<button class="ac-pager-step" type="button" data-ac-page="${current + 1}"${current === pages ? ' disabled' : ''} aria-label="下一页"><svg class="ui-icon mini"><use href="#icon-chevron-down"></use></svg></button>`;
   }
+
+  const drawerPagerHtml = (total) => pagerHtml(total, state.drawerPage);
 
   function renderDrawerCompanies() {
     const keyword = ($('#acDrawerSearch')?.value || '').trim().toLowerCase();
@@ -2276,9 +2520,7 @@
     $$('#acNodeDrawerList [data-drawer-company]').forEach((button) => button.addEventListener('click', () => toast(`正在查看「${button.dataset.drawerCompany}」的企业详情`)));
     const pager = $('#acDrawerPager');
     if (pager) {
-      // 分页条常驻：左侧企业计数、中间页码（单页时留空）、右侧导出按钮
-      const info = $('#acDrawerPagerInfo');
-      if (info) info.textContent = `共 ${visible.length} 家 · 每页 ${DRAWER_PAGE_SIZE} 条`;
+      // 分页条：左侧高亮的导出按钮、右侧页码（单页时页码留空）
       const nav = $('#acDrawerPagerNav');
       if (nav) {
         nav.innerHTML = drawerPagerHtml(visible.length);
@@ -2313,9 +2555,12 @@
     const branchPath = isBranch ? options.groupPath || [] : [];
     $('#acNodeDrawerTitle').textContent = isBranch ? options.groupLabel : (nodeDisplayName(node) || '未命名节点');
     // 分支抽屉的副标题只放该环节的完整层级路径（一级链 / 阶段 / 各层分组），不缀环节编号与细分环节数量
-    $('#acNodeDrawerSubtitle').textContent = isBranch
+    const subtitle = isBranch
       ? [node.l1, node.l2, ...branchPath].filter(Boolean).join(' / ')
       : path.join(' / ');
+    $('#acNodeDrawerSubtitle').textContent = subtitle;
+    // 关联节点导出用同一条完整路径，保证表格内容与副标题一致
+    state.drawerNodePath = subtitle;
     const rulePill = $('#acNodeRuleView');
     if (rulePill) rulePill.hidden = isBranch;
     if (!isBranch) state.drawerBranchKey = '';
@@ -2338,13 +2583,16 @@
   }
 
   function exportDrawerCompanies() {
-    // 非末级环节（分支合集）导出时用分支名作为关联节点与文件名
-    const branchLabel = state.drawerBranchKey ? ($('#acNodeDrawerTitle')?.textContent || '').trim() : '';
+    // 非末级环节（分支合集）导出时用分支路径作为关联节点与文件名
+    const isBranch = Boolean(state.drawerBranchKey);
+    const branchLabel = isBranch ? ($('#acNodeDrawerTitle')?.textContent || '').trim() : '';
     const node = state.nodes.find((item) => item.id === state.drawerNodeId);
     if (!node && !branchLabel) return;
     const belongName = branchLabel || nodeDisplayName(node);
+    // 关联节点导出为完整节点路径（与抽屉副标题一致），而不是单个环节名
+    const belongPath = state.drawerNodePath || belongName;
     const rows = [['序号', '企业名称', '关联节点', '企业荣誉', '联系电话', '联系邮箱', '成立日期', '法定代表人', '注册资本', '省份', '城市', '区县']];
-    state.drawerVisibleCompanies.forEach((company, index) => rows.push([String(index + 1), company.name, belongName, company.honors.join('、'), company.phone, company.email, company.date, company.legal, company.capital, company.province, company.city, company.district]));
+    state.drawerVisibleCompanies.forEach((company, index) => rows.push([String(index + 1), company.name, belongPath, company.honors.join('、'), company.phone, company.email, company.date, company.legal, company.capital, company.province, company.city, company.district]));
     const csv = '\ufeff' + rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
@@ -2353,6 +2601,82 @@
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('已导出企业清单');
+  }
+
+  /* ============ 完成页页签：产业图谱 / 整链上链企业清单 ============ */
+  function setDoneTab(tab) {
+    const next = tab === 'company' ? 'company' : 'graph';
+    state.doneTab = next;
+    $$('[data-task-graph-tab]').forEach((button) => {
+      const active = button.dataset.taskGraphTab === next;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    $$('[data-task-graph-pane]').forEach((pane) => { pane.hidden = pane.dataset.taskGraphPane !== next; });
+    // 顶栏右侧的工具按页签统一显隐：图谱（搜索 + 导出图谱）/ 企业清单（搜索 + 清空筛选 + 导出清单）
+    $$('[data-done-tool]').forEach((el) => { el.hidden = el.dataset.doneTool !== next; });
+    const minimap = $('#acMapDock');
+    if (minimap) minimap.hidden = next !== 'graph';
+    if (next === 'company') renderChainCompanies();
+    else window.requestAnimationFrame(() => syncMapView());
+  }
+
+  function renderChainCompanies() {
+    const list = $('#acChainList');
+    if (!list) return;
+    if (!state.chainCompanies.length) state.chainCompanies = makeChainCompanies();
+    const keyword = ($('#acChainSearch')?.value || '').trim().toLowerCase();
+    const visible = state.chainCompanies.filter((company) => companyFilterMatch(company, keyword, state.chainFilter));
+    state.chainVisible = visible;
+    const pages = Math.max(1, Math.ceil(visible.length / DRAWER_PAGE_SIZE));
+    state.chainPage = Math.min(Math.max(1, state.chainPage), pages);
+    const offset = (state.chainPage - 1) * DRAWER_PAGE_SIZE;
+    const slice = visible.slice(offset, offset + DRAWER_PAGE_SIZE);
+    // 列表中关联节点只显示企业所在的节点名称；导出时才展开为完整节点路径
+    list.innerHTML = slice.length
+      ? drawerTableHtml(slice, offset, { showNode: true })
+      : '<div class="ac-list-empty">没有符合筛选条件的企业<small>可放宽筛选条件或清空关键词后重试</small></div>';
+    $$('#acChainList [data-drawer-company]').forEach((button) => button.addEventListener('click', () => toast(`正在查看「${button.dataset.drawerCompany}」的企业详情`)));
+    // 分页改为居中样式，与产业图谱模块的企业清单列表保持一致
+    const pager = $('#acChainPager');
+    if (pager) {
+      pager.innerHTML = pages > 1
+        ? `<button class="pager-button" type="button" data-chain-page="${state.chainPage - 1}" aria-label="上一页" ${state.chainPage === 1 ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button><span class="pager-info">第 <b class="pager-current">${state.chainPage}</b> / ${pages} 页 · 共 ${visible.length} 家</span><button class="pager-button next" type="button" data-chain-page="${state.chainPage + 1}" aria-label="下一页" ${state.chainPage === pages ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button>`
+        : '';
+      $$('#acChainPager [data-chain-page]').forEach((button) => button.addEventListener('click', () => {
+        const page = Number(button.dataset.chainPage);
+        if (!page || page < 1 || page > pages || page === state.chainPage) return;
+        state.chainPage = page;
+        renderChainCompanies();
+        list.scrollTop = 0;
+      }));
+    }
+    renderFilterBar('chain');
+  }
+
+  function resetChainFilters() {
+    drawerFilterDefs(state.chainCompanies, 'chain').forEach((def) => { state.chainFilter[def.key] = drawerFilterInitial(def); });
+    state.chainNodeKeyword = '';
+    state.chainNodeExpanded.clear();
+    state.chainPage = 1;
+    renderChainCompanies();
+  }
+
+  function exportChainCompanies() {
+    const visible = state.chainVisible.length ? state.chainVisible : state.chainCompanies;
+    if (!visible.length) return;
+    const chain = state.chain || (state.nodes[0] && state.nodes[0].l1) || '产业链';
+    // 导出时关联节点列展开为完整节点路径，便于在表格里直接定位环节
+    const rows = [['序号', '企业名称', '关联节点', '企业荣誉', '联系电话', '联系邮箱', '成立日期', '法定代表人', '注册资本', '省份', '城市', '区县']];
+    visible.forEach((company, index) => rows.push([String(index + 1), company.name, company.nodePath || company.nodeName || '', company.honors.join('、'), company.phone, company.email, company.date, company.legal, company.capital, company.province, company.city, company.district]));
+    const csv = '\ufeff' + rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${chain}上链企业清单.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('已导出上链企业清单');
   }
 
   /* ============ 嵌入式图谱视图控制：列宽适配、鸟瞰图、全屏、还原 ============ */
@@ -2515,6 +2839,16 @@
     $('#acMapReset')?.addEventListener('click', () => { resetMapView(); toast('已恢复默认视图'); });
     $('#acMapSearch')?.addEventListener('input', applyMapSearch);
 
+    // 完成页页签：产业图谱 / 整链上链企业清单
+    $$('[data-task-graph-tab]').forEach((button) => button.addEventListener('click', () => setDoneTab(button.dataset.taskGraphTab)));
+    $('#acChainSearch')?.addEventListener('input', () => { state.chainPage = 1; renderChainCompanies(); });
+    $('#acChainClear')?.addEventListener('click', () => {
+      $('#acChainSearch').value = '';
+      resetChainFilters();
+      renderFilterBar('chain');
+    });
+    $('#acChainExport')?.addEventListener('click', exportChainCompanies);
+
     // 节点详情抽屉：关闭 / 点击遮罩 / 清空筛选 / 导出清单
     $('#acNodeDrawerClose')?.addEventListener('click', closeNodeDrawer);
     $('#acNodeDrawerBackdrop')?.addEventListener('click', (event) => { if (event.target.id === 'acNodeDrawerBackdrop') closeNodeDrawer(); });
@@ -2646,7 +2980,7 @@
     $$('[data-task-tab]').forEach((button) => button.addEventListener('click', () => setTaskTab(button.dataset.taskTab)));
     $('#acTaskReportOpen')?.addEventListener('click', openTaskReport);
     $('#acTaskNodeExpand')?.addEventListener('click', () => openTaskTree(state.tasks.find((item) => item.id === state.activeTaskId)));
-    $('#acDoneExport').addEventListener('click', exportNodes);
+    $('#acMapExport')?.addEventListener('click', exportNodes);
     $('#acGenerateGraph').addEventListener('click', () => {
       runLoading('graph', () => {
         state.graphVersion += 1;

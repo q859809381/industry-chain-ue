@@ -448,10 +448,61 @@
 .ac-task-summary .ac-task-success { padding: 3px 9px; font-size: 10px; }
 .ac-task-graph { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .ac-embedded-graph { min-width: 0; min-height: 0; height: 100%; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: var(--shadow); }
-/* 顶部搜索：复用产业图谱模块的 .map-meta / .node-search-bar，靠左展示 */
-.ac-embedded-graph .map-meta { justify-content: flex-start; padding: 10px 14px 4px; }
-.ac-embedded-graph .node-search-bar { width: 240px; min-width: 150px; max-width: 240px; margin-left: 0; }
+/* 顶部工具条：左侧页签切换（产业图谱 / 上链企业清单），右侧环节搜索 */
+.ac-graph-topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px 6px; border-bottom: 1px solid #edf2f4; }
+.ac-graph-tabs { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px; background: #f2f6f9; }
+.ac-graph-tab { height: 26px; padding: 0 13px; border: 0; border-radius: 4px; background: transparent; color: #6c8598; font-family: inherit; font-size: 12px; line-height: 1; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.ac-graph-tab:hover { color: var(--blue); }
+.ac-graph-tab.is-active { background: #fff; color: #1f4c73; font-weight: 600; box-shadow: 0 1px 3px rgba(28, 64, 92, .12); }
+.ac-embedded-graph .node-search-bar { width: 240px; min-width: 150px; max-width: 240px; margin-left: auto; }
+/* 顶栏右侧工具：图谱（搜索 + 导出图谱）/ 企业清单（清空筛选 + 搜索 + 导出清单），按页签整体切换 */
+.ac-graph-tools { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+.ac-graph-tools .node-search-bar { margin-left: 0; }
+/* 两个搜索框统一规格：与顶栏按钮同高同圆角，图标、字号、边框色一致 */
+.ac-graph-tools .node-search-bar,
+.ac-graph-tools .ac-chain-search { flex: 0 0 auto; width: 240px; height: 30px; margin: 0; padding: 0 10px; border: 1px solid #d6e1eb; border-radius: 6px; background: #fff; }
+.ac-graph-tools .node-search-bar > .ui-icon,
+.ac-graph-tools .ac-chain-search > .ui-icon { flex: 0 0 auto; color: #7d96a9; }
+.ac-graph-tools .node-search-bar input,
+.ac-graph-tools .ac-chain-search input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: #47657e; font-family: inherit; font-size: 12px; }
+.ac-graph-tools .node-search-bar input::placeholder,
+.ac-graph-tools .ac-chain-search input::placeholder { color: #9aa8b2; }
+.ac-graph-tools .node-search-bar:focus-within,
+.ac-graph-tools .ac-chain-search:focus-within { border-color: #70a9e8; box-shadow: 0 0 0 3px rgba(36,120,229,.09); }
+[data-done-tool][hidden] { display: none; }
+.ac-graph-action { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 1px solid #d6e1eb; border-radius: 6px; background: #fff; color: #52718a; font-family: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.ac-graph-action:hover { border-color: #9ec7e8; color: var(--blue); background: #f6fafd; }
+.ac-graph-action .ui-icon { color: #7d96a9; }
+.ac-graph-action:hover .ui-icon { color: var(--blue); }
+.ac-graph-action.primary { border-color: var(--blue); background: var(--blue); color: #fff; box-shadow: 0 4px 10px rgba(36,120,229,.14); }
+.ac-graph-action.primary:hover { border-color: #1769d0; background: #1769d0; color: #fff; }
+.ac-graph-action.primary .ui-icon { color: #fff; }
+/* 纯文字按钮（清空筛选）：无边框无底色，仅用链接色，弱化于两侧的搜索框与导出按钮 */
+.ac-graph-action.is-text { height: 30px; padding: 0 4px; border-color: transparent; background: transparent; color: var(--blue); }
+.ac-graph-action.is-text:hover { border-color: transparent; background: transparent; color: #1b5c9c; text-decoration: underline; }
+/* 页签面板：图谱与企业清单各自占满剩余高度，互不挤压 */
+.ac-graph-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ac-graph-pane[hidden] { display: none; }
 .ac-map-scroll { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 10px 14px 14px; overflow: auto; }
+/* 整链上链企业清单：计数 + 筛选条 + 表格 + 居中分页，纵向铺满页签面板 */
+.ac-chain-head { flex: 0 0 auto; display: flex; align-items: center; padding: 9px 14px 8px; }
+.ac-chain-search { flex: 0 0 auto; width: 240px; height: 30px; }
+#acChainFilters { flex: 1 1 auto; min-width: 0; }
+/* 企业清单页签不需要底部统计条，只保留表格与分页 */
+.ac-embedded-graph .graph-board-footer[hidden] { display: none; }
+.ac-chain-list { flex: 1 1 auto; min-height: 0; padding: 0 14px; overflow: auto; }
+.ac-chain-list .company-table-scroll { overflow: visible; }
+/* 底部沿用产业图谱模块企业清单列表的居中分页样式，仅调间距 */
+.ac-chain-pager { flex: 0 0 auto; margin-top: 0; padding: 10px 14px; border-top: 1px solid #edf2f4; }
+.ac-chain-pager:empty { display: none; }
+/* 整链清单表格：与本模块企业清单同表，但多一列「关联节点」（只显示节点名称） */
+.ac-chain-list .company-table .col-node { width: 150px; }
+.ac-chain-list .company-table td.cell-node { color: #40617a; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 12 列固定像素宽合计 1610px，窗口更窄时由 .ac-chain-list 横向滚动，避免列被压缩 */
+.ac-chain-list .company-table { min-width: 1610px; }
+/* 顶部工具条在页签切换时的显隐 */
+.node-search-bar[hidden] { display: none; }
+#acMapDock[hidden] { display: none; }
 .ac-map-canvas { min-width: 0; }
 /* 列宽：仅限制最小宽度；列少时 JS 均分铺满，列多时保持最小宽度并横向滚动 */
 .ac-map-columns { display: grid; grid-template-columns: repeat(var(--map-cols, 5), minmax(132px, 1fr)); gap: 9px; align-items: start; justify-content: start; width: 100%; }
@@ -572,11 +623,11 @@ body.ac-map-fullscreen-open { overflow: hidden; }
 .ac-pager-info { flex: 0 0 auto; color: #93a3b2; font-size: 11px; white-space: nowrap; }
 .ac-pager-nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .ac-pager-nav:empty { display: none; }
-/* 导出清单收进分页条右侧，省掉独立底栏那一行 */
-.ac-pager-export { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 27px; padding: 0 9px; border: 1px solid #dde8ef; border-radius: 4px; background: #fff; color: #47627a; font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
-.ac-pager-export:hover { border-color: #bcd9ef; background: #f4f9ff; color: var(--blue); }
-.ac-pager-export:active { border-color: #a9cdec; background: #e9f3fd; }
-.ac-pager-export .ui-icon { width: 12px; height: 12px; }
+/* 导出清单在分页条左侧，用主色高亮，与页码按钮形成主次对比 */
+.ac-pager-export { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 27px; padding: 0 10px; border: 1px solid var(--blue); border-radius: 4px; background: var(--blue); color: #fff; font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.ac-pager-export:hover { border-color: #1769d0; background: #1769d0; color: #fff; }
+.ac-pager-export:active { border-color: #155cb5; background: #155cb5; }
+.ac-pager-export .ui-icon { width: 12px; height: 12px; color: #fff; }
 .ac-pager-num, .ac-pager-step { min-width: 27px; height: 27px; display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; border: 1px solid #dde8ef; border-radius: 4px; background: #fff; color: #47627a; font-size: 12px; }
 .ac-pager-num:hover, .ac-pager-step:hover:not(:disabled) { border-color: #bcd9ef; color: var(--blue); }
 .ac-pager-num.is-active { border-color: var(--blue); background: var(--blue); color: #fff; }
@@ -636,16 +687,17 @@ body.ac-overlay-open .side-widget { z-index: 25; }
 .ac-node-rule-modal .ac-modal-head { align-items: flex-start; }
 .ac-node-rule-modal-sub { margin-top: 4px; color: #93a3b2; font-size: 11px; }
 .ac-node-rule-modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 20px 8px; }
-.ac-rule-view { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
-.ac-rule-view-item { min-width: 0; padding: 10px 12px; border: 1px solid #e6edf3; border-radius: 5px; background: #fafcfd; }
+/* 三项口径改为单列纵向排布：纳入 / 排除 各自占满一行，正文不再被两列挤成窄条 */
+.ac-rule-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ac-rule-view-item { min-width: 0; padding: 12px 14px; border: 1px solid #e6edf3; border-radius: 5px; background: #fafcfd; }
 .ac-rule-view-item.full { grid-column: 1 / -1; }
-.ac-rule-view-item > span { display: block; margin-bottom: 5px; color: #93a3b2; font-size: 11px; }
+.ac-rule-view-item > span { display: block; margin-bottom: 6px; color: #93a3b2; font-size: 11px; }
 .ac-rule-view-item p { margin: 0; color: #35566d; font-size: 12px; line-height: 1.75; word-break: break-word; }
-.ac-node-rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.ac-node-rule-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ac-node-rule-grid label { min-width: 0; }
 .ac-node-rule-grid label.full { grid-column: 1 / -1; }
-.ac-node-rule-grid label > span { display: block; margin-bottom: 4px; color: #647e91; font-size: 11px; }
-.ac-node-rule-grid textarea { width: 100%; min-height: 56px; padding: 8px 10px; border: 1px solid #dbe4ea; border-radius: 4px; outline: none; color: #35566d; background: #fff; font-size: 12px; line-height: 1.6; resize: vertical; }
+.ac-node-rule-grid label > span { display: block; margin-bottom: 5px; color: #647e91; font-size: 11px; }
+.ac-node-rule-grid textarea { width: 100%; min-height: 64px; padding: 9px 11px; border: 1px solid #dbe4ea; border-radius: 4px; outline: none; color: #35566d; background: #fff; font-size: 12px; line-height: 1.65; resize: vertical; }
 .ac-node-rule-grid textarea:focus { border-color: #8fbce9; box-shadow: 0 0 0 2px rgba(36,120,229,.08); }
 .ac-node-rule-modal-foot { align-items: center; justify-content: space-between; gap: 12px; }
 .ac-node-rule-modal-actions { display: flex; align-items: center; gap: 8px; }
