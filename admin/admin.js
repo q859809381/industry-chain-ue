@@ -13,6 +13,17 @@
   const ACCOUNTS_KEY = 'wudu-admin-accounts';
   const ROLES_KEY = 'wudu-admin-roles';
   const PRICE_KEY = 'wudu-admin-chain-price';
+  const TRIAL_SEED_VERSION_KEY = 'wudu-admin-trial-seed-version';
+  const TRIAL_SEED_VERSION = 'v3-four-states';
+  // 角色默认值重置开关：改动版本号后，刷新后台即把「试用用户」恢复为新的默认权限（产业分析可使用、无操作权限）
+  const ROLES_SEED_VERSION_KEY = 'wudu-admin-roles-seed-version';
+  const ROLES_SEED_VERSION = 'v3-analysis-view-on';
+  // 上链企业清单「查看权限」与环节企业清单对齐的一次性修复开关
+  const LIST_VIEW_ALIGN_KEY = 'wudu-admin-roles-listview-aligned';
+  const LIST_VIEW_ALIGN_VERSION = 'v1-list-view-aligned';
+  // 用户数据重置开关：改动此版本号后，刷新后台即把用户列表恢复为初始种子数据
+  const USERS_SEED_VERSION_KEY = 'wudu-admin-users-seed-version';
+  const USERS_SEED_VERSION = 'v1-reset-20261208';
 
   /* ---------- 登录 / 权限守卫 ---------- */
   let currentUser = null;
@@ -32,8 +43,14 @@
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   /* ---------- 列表时间列排序：默认 → 正序 → 倒序 → 默认 ---------- */
-  const tableSortState = { 'price-updated': 'default', 'user-reg': 'default', 'account-login': 'default', 'role-created': 'default', 'order-time': 'desc' };
+  const tableSortState = { 'price-updated': 'default', 'user-reg': 'default', 'user-login': 'default', 'account-created': 'default', 'account-login': 'default', 'role-created': 'default', 'role-updated': 'default', 'order-time': 'desc' };
   const tableSortCycle = { default: 'asc', asc: 'desc', desc: 'default' };
+  /* 同一表格内多个时间列互斥：激活一项时其余回到默认 */
+  const tableSortGroups = {
+    'user-reg': 'user', 'user-login': 'user',
+    'account-created': 'account', 'account-login': 'account',
+    'role-created': 'role', 'role-updated': 'role'
+  };
   const sortDirection = (key) => (tableSortState[key] === 'asc' ? 1 : -1);
   function updateTableSortButtons() {
     $$('[data-table-sort]').forEach((button) => {
@@ -170,7 +187,7 @@
     home: () => '<button type="button" class="admin-btn admin-btn-primary" id="hotwordSave" disabled title="">保存</button>',
     users: () => '<button type="button" class="admin-btn admin-btn-primary" id="userAdd">+ 添加账号</button>',
     'account-manage': () => '<button type="button" class="admin-btn admin-btn-primary" id="accountAdd">+ 新增账号</button>',
-    'role-manage': () => '<button type="button" class="admin-btn admin-btn-primary" id="roleAdd">+ 创建角色</button>'
+    'role-manage': () => '<button type="button" class="admin-btn admin-btn-primary" id="roleAddBtn">+ 新增角色</button>'
   };
   function bindPageActions(view) {
     const save = $('#graphSave');
@@ -181,7 +198,7 @@
     if (add) add.addEventListener('click', openAccountDialog);
     const userAdd = $('#userAdd');
     if (userAdd) userAdd.addEventListener('click', openUserAddDialog);
-    const roleAdd = $('#roleAdd');
+    const roleAdd = $('#roleAddBtn');
     if (roleAdd) roleAdd.addEventListener('click', () => openRoleDialog());
     if (view === 'graph-display') updateGraphSaveState();
     if (view === 'home') updateHotwordSaveState();
@@ -704,19 +721,25 @@
   /* ============================================================
    * 三、用户管理
    * ============================================================ */
+  // 演示种子数据（chainOpenedAt 记录各产业链开通时间）
+  const seedUsers = () => ({
+    '13800001111': { type: 'registered', status: 'active', createdAt: '2026-10-21T09:20:00+08:00', lastLoginAt: '2026-11-14T10:05:00+08:00' },
+    '13911112222': { type: 'paid', status: 'active', chains: ['集成电路', '生物医药'], chainOpenedAt: { '集成电路': '2026-09-02T16:00:00+08:00', '生物医药': '2026-10-11T10:20:00+08:00' }, createdAt: '2026-09-02T15:40:00+08:00', lastLoginAt: '2026-11-15T16:22:00+08:00' },
+    '13722223333': { type: 'paid', status: 'disabled', chains: ['航空航天'], chainOpenedAt: { '航空航天': '2026-10-30T14:00:00+08:00' }, createdAt: '2026-10-30T11:12:00+08:00', lastLoginAt: '2026-11-12T09:47:00+08:00' },
+    '13633334444': { type: 'registered', status: 'active', username: 'zhangsan2026', createdAt: '2026-11-05T14:08:00+08:00', lastLoginAt: '2026-11-15T20:31:00+08:00' },
+    '13566667777': { type: 'paid', status: 'active', username: 'lily_wu', chains: ['集成电路'], chainOpenedAt: { '集成电路': '2026-11-01T09:30:00+08:00' }, createdAt: '2026-11-01T09:12:00+08:00', lastLoginAt: '2026-11-16T08:45:00+08:00' },
+    '13455556666': { type: 'registered', status: 'disabled', username: 'demo_user', createdAt: '2026-10-12T18:26:00+08:00', lastLoginAt: '2026-10-19T11:02:00+08:00' }
+  });
   let users = readJson(USERS_KEY, {});
-  if (!Object.keys(users).length) {
-    // 演示种子数据：首次进入后台时初始化（chainOpenedAt 记录各产业链开通时间）
-    users = {
-      '13800001111': { type: 'registered', status: 'active', createdAt: '2026-10-21T09:20:00+08:00', lastLoginAt: '2026-11-14T10:05:00+08:00' },
-      '13911112222': { type: 'paid', status: 'active', chains: ['集成电路', '生物医药'], chainOpenedAt: { '集成电路': '2026-09-02T16:00:00+08:00', '生物医药': '2026-10-11T10:20:00+08:00' }, createdAt: '2026-09-02T15:40:00+08:00', lastLoginAt: '2026-11-15T16:22:00+08:00' },
-      '13722223333': { type: 'paid', status: 'disabled', chains: ['航空航天'], chainOpenedAt: { '航空航天': '2026-10-30T14:00:00+08:00' }, createdAt: '2026-10-30T11:12:00+08:00', lastLoginAt: '2026-11-12T09:47:00+08:00' },
-      '13633334444': { type: 'registered', status: 'active', username: 'zhangsan2026', createdAt: '2026-11-05T14:08:00+08:00', lastLoginAt: '2026-11-15T20:31:00+08:00' },
-      '13566667777': { type: 'paid', status: 'active', username: 'lily_wu', chains: ['集成电路'], chainOpenedAt: { '集成电路': '2026-11-01T09:30:00+08:00' }, createdAt: '2026-11-01T09:12:00+08:00', lastLoginAt: '2026-11-16T08:45:00+08:00' },
-      '13455556666': { type: 'registered', status: 'disabled', username: 'demo_user', createdAt: '2026-10-12T18:26:00+08:00', lastLoginAt: '2026-10-19T11:02:00+08:00' }
-    };
+  const usersSeedVersion = readJson(USERS_SEED_VERSION_KEY, '');
+  if (!Object.keys(users).length || usersSeedVersion !== USERS_SEED_VERSION) {
+    users = seedUsers();
     writeJson(USERS_KEY, users);
+    writeJson(USERS_SEED_VERSION_KEY, USERS_SEED_VERSION);
+    // 用户数据重置后，试用数据版本号也清掉，让 ensureTrialData 重新播种
+    localStorage.removeItem(TRIAL_SEED_VERSION_KEY);
   }
+  ensureTrialData(); // 试用申请 / 试用服务数据：首次初始化并兼容历史数据
 
   function saveUsers() { writeJson(USERS_KEY, users); }
 
@@ -744,7 +767,10 @@
   let userSearchText = '';
   let userRegStart = '';
   let userRegEnd = '';
+  let userLoginStart = '';
+  let userLoginEnd = '';
   let userServiceFilter = '';
+  let userTypeFilter = '';
   let userPage = 1;
   const userSelection = new Set();
 
@@ -758,15 +784,25 @@
       const created = String(record.createdAt || '').slice(0, 10);
       if (userRegStart && (!created || created < userRegStart)) return false;
       if (userRegEnd && (!created || created > userRegEnd)) return false;
+      const loginDay = String(record.lastLoginAt || '').slice(0, 10);
+      if (userLoginStart && (!loginDay || loginDay < userLoginStart)) return false;
+      if (userLoginEnd && (!loginDay || loginDay > userLoginEnd)) return false;
       // 按「已开通服务」筛选：保留开通了指定服务的用户
       if (userServiceFilter && !userChainList(record).includes(userServiceFilter)) return false;
+      // 按「账号类型」筛选
+      if (userTypeFilter && accountType(record) !== userTypeFilter) return false;
       return true;
     });
     const byUid = (a, b) => String(users[a].uid || '').localeCompare(String(users[b].uid || ''));
     list.sort(byUid);
-    if (tableSortState['user-reg'] !== 'default') {
-      const dir = sortDirection('user-reg');
-      list.sort((a, b) => dir * String(users[a].createdAt || '').localeCompare(String(users[b].createdAt || '')) || byUid(a, b));
+    // 注册时间 / 最近登录两列互斥排序
+    const regActive = tableSortState['user-reg'] !== 'default';
+    const loginActive = tableSortState['user-login'] !== 'default';
+    if (regActive || loginActive) {
+      const key = loginActive ? 'user-login' : 'user-reg';
+      const field = loginActive ? 'lastLoginAt' : 'createdAt';
+      const dir = sortDirection(key);
+      list.sort((a, b) => dir * String(users[a][field] || '').localeCompare(String(users[b][field] || '')) || byUid(a, b));
     }
     return list;
   }
@@ -782,7 +818,6 @@
     $('#userEmpty').hidden = phones.length > 0;
     tbody.innerHTML = pagePhones.map((phone) => {
       const record = users[phone];
-      const paid = record.type === 'paid';
       const chains = userChainList(record);
       const disabled = userStatus(record) === 'disabled';
       const serviceHtml = `<button type="button" class="admin-count-link${chains.length ? '' : ' is-zero'}" data-user-service="${escapeHtml(phone)}" title="查看并管理已开通产业链"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.36.36l3-3a4.5 4.5 0 0 0-6.36-6.36l-1.7 1.7"/><path d="M14 10a4.5 4.5 0 0 0-6.36-.36l-3 3a4.5 4.5 0 0 0 6.36 6.36l1.7-1.7"/></svg>${chains.length} 个</button>`;
@@ -791,9 +826,11 @@
         <td class="td-sub">${escapeHtml(userUid(phone))}</td>
         <td>${escapeHtml(phone)}</td>
         <td>${record.username ? escapeHtml(record.username) : '<span class="td-sub">未设置</span>'}</td>
-        <td><span class="admin-badge ${paid ? 'paid' : 'registered'}">${paid ? '收费会员' : '注册用户'}</span></td>
+        <td>${accountTypeHtml(record)}</td>
+        <td class="td-trial">${trialStatusHtml(phone)}</td>
         <td>${serviceHtml}</td>
-        <td class="td-sub">${fmtDate(record.createdAt)}</td>
+        <td class="td-sub td-time">${fmtDate(record.createdAt)}</td>
+        <td class="td-sub td-time">${record.lastLoginAt ? fmtDate(record.lastLoginAt) : '<span class="td-sub">从未登录</span>'}</td>
         <td><span class="admin-badge ${disabled ? 'disabled' : 'ok'}">${disabled ? '停用' : '正常'}</span></td>
         <td><span class="admin-cell-actions">
           <button type="button" class="admin-row-btn" title="查看用户详情" data-user-detail="${escapeHtml(phone)}"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
@@ -805,6 +842,9 @@
 
     renderUserPager(phones.length, totalPages);
 
+    $$('[data-user-trial]', tbody).forEach((button) => {
+      button.addEventListener('click', () => openTrialDialog(button.dataset.userTrial));
+    });
     $$('[data-user-service]', tbody).forEach((button) => {
       button.addEventListener('click', () => openServiceDialog(button.dataset.userService));
     });
@@ -841,6 +881,518 @@
     updateUserBatchButtons();
     updateUserCheckAll();
   }
+
+  /* ============================================================
+   * 试用服务：状态变更 / 申请审核 / 管理员开通（用户管理列表共用）
+   * 数据结构：record.trialApplications[]、record.trialServices[]
+   * 试用状态（重要程度从高到低）：
+   *   申请中 → 存在待处理的试用申请（即使同时有生效中服务，也优先显示申请中）
+   *   试用中 → 无待处理申请，且存在生效中的试用服务
+   *   已结束 → 无待处理申请，有申请/试用历史，但试用服务均已结束
+   *   未试用 → 试用申请与试用服务列表均为空
+   * ============================================================ */
+  const TRIAL_STATE_TEXT = { pending: '申请中', active: '试用中', ended: '已结束', none: '未试用' };
+  function trialApps(record) {
+    if (!record) return [];
+    if (!Array.isArray(record.trialApplications)) record.trialApplications = [];
+    return record.trialApplications;
+  }
+  function trialServices(record) {
+    if (!record) return [];
+    if (!Array.isArray(record.trialServices)) record.trialServices = [];
+    return record.trialServices;
+  }
+  const trialId = () => `tr${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const trialActive = (service) => {
+    const start = new Date(service.startAt).getTime();
+    const end = new Date(service.endAt).getTime();
+    return Number.isFinite(end) && end > Date.now() && (!Number.isFinite(start) || start <= Date.now());
+  };
+  function ensureTrialData() {
+    const now = Date.now();
+    const day = 86400000;
+    const offset = (days) => new Date(now + days * day).toISOString();
+    // 完整字段的模拟申请：申请人 / 电话 / 公司 / 行业 / 应用场景，便于后台两页签完整展示
+    const app = (id, phone, applicant, company, industry, scene, daysAgo, status, chain) => ({
+      id, name: chain, appliedAt: offset(daysAgo), status,
+      applicant, phone, company, industry, scene,
+      note: `${company} · ${scene}`
+    });
+    const svc = (id, chain, startAgo, days, note, applicationId) => ({
+      id, name: chain, startAt: offset(startAgo), endAt: offset(startAgo + days),
+      openedAt: offset(startAgo), note, applicationId
+    });
+    const seeds = {
+      '13800001111': {
+        apps: [
+          app('ta-seed-1', '13800001111', '王建国', '北京云图科技有限公司', '信息技术', '用于低空航线规划与空域管理的数据支撑。', -2, 'pending', '低空经济'),
+          app('ta-seed-2', '13800001111', '王建国', '北京云图科技有限公司', '信息技术', '评估人工智能在图像识别场景中的应用价值。', -1, 'pending', '人工智能')
+        ],
+        services: [
+          svc('ts-seed-1', '量子科技', -12, 20, '管理员开通 20 天试用', ''),
+          svc('ts-seed-2', '集成电路', -45, 15, '15 天试用已结束', '')
+        ]
+      },
+      '13911112222': {
+        apps: [
+          app('ta-seed-3', '13911112222', '李明', '上海瀚海信息科技有限公司', '软件与信息服务', '用于招商线索挖掘，需要完整的产业链上下游数据。', -6, 'approved', '集成电路'),
+          app('ta-seed-4', '13911112222', '李明', '上海瀚海信息科技有限公司', '软件与信息服务', '对比分析新型储能产业链的竞争格局。', -2, 'pending', '新型储能')
+        ],
+        services: [
+          svc('ts-seed-3', '集成电路', -5, 14, '管理员开通 14 天试用', 'ta-seed-3'),
+          svc('ts-seed-4', '生物医药', -20, 10, '10 天试用已结束', '')
+        ]
+      },
+      '13722223333': {
+        apps: [
+          app('ta-seed-5', '13722223333', '赵敏', '广州天翼航空科技有限公司', '航空航天', '用于航空零部件供应商画像分析。', -8, 'approved', '航空航天')
+        ],
+        services: [
+          svc('ts-seed-5', '低空经济', -1, 7, '管理员开通 7 天试用', ''),
+          svc('ts-seed-6', '航空航天', -30, 12, '12 天试用已结束', 'ta-seed-5')
+        ]
+      },
+      '13633334444': {
+        apps: [
+          app('ta-seed-6', '13633334444', '张伟', '深圳智造未来科技有限公司', '智能制造', '希望试用 1 个月，评估产业链数据能力。', -3, 'pending', '智能机器人'),
+          app('ta-seed-7', '13633334444', '张伟', '深圳智造未来科技有限公司', '智能制造', '用于高端装备市场的竞品分析。', -1, 'rejected', '高端装备')
+        ],
+        services: []
+      },
+      '13566667777': {
+        apps: [
+          app('ta-seed-8', '13566667777', '吴晓莉', '杭州绿能科技有限公司', '新能源', '需要光伏产业链的价格与产能数据。', -45, 'approved', '光伏')
+        ],
+        services: [
+          svc('ts-seed-7', '集成电路', -40, 20, '20 天试用已结束', ''),
+          svc('ts-seed-8', '光伏', -44, 10, '10 天试用已结束', 'ta-seed-8')
+        ]
+      },
+      '13455556666': {
+        apps: [],
+        services: []
+      }
+    };
+    // 前台注册的新用户：按手机号确定性生成模拟数据，覆盖四种试用状态，避免后台全是「未试用」
+    const autoProfiles = [
+      { name: '刘洋', company: '北京星辰科技有限公司', industry: '信息技术', scene: '用于产业链竞争格局分析与招商线索挖掘。' },
+      { name: '陈静', company: '上海瀚宇数据服务有限公司', industry: '软件与信息服务', scene: '评估目标产业上下游供应链的稳定性。' },
+      { name: '杨帆', company: '广州云启智能科技有限公司', industry: '智能制造', scene: '希望试用产业链图谱，用于市场调研与竞品分析。' },
+      { name: '黄磊', company: '深圳前海绿能科技有限公司', industry: '新能源', scene: '用于新型储能产业的项目可行性研究。' },
+      { name: '周婷', company: '杭州数创信息科技有限公司', industry: '信息技术', scene: '了解产业链结构，支撑投资决策。' },
+      { name: '吴刚', company: '成都天工智造有限公司', industry: '高端装备', scene: '用于高端装备产业链的供应商画像分析。' }
+    ];
+    const autoChains = ['集成电路', '人工智能', '生物医药', '低空经济', '新型储能', '智能机器人', '量子科技', '光伏', '航空航天', '高端装备'];
+    const hashPhone = (phone) => { let h = 0; for (let i = 0; i < phone.length; i += 1) h = (h * 31 + phone.charCodeAt(i)) >>> 0; return h; };
+    function autoSeed(phone) {
+      const h = hashPhone(phone);
+      const profile = autoProfiles[h % autoProfiles.length];
+      const chain = autoChains[h % autoChains.length];
+      const chain2 = autoChains[(h >>> 3) % autoChains.length];
+      const bucket = Number(phone.slice(-2, -1)) % 4; // 0 申请中 / 1 试用中 / 2 已结束 / 3 未试用（按倒数第二位分散状态）
+      const apps = [];
+      const services = [];
+      if (bucket === 0) {
+        apps.push(app(`ta-auto-${phone}`, phone, profile.name, profile.company, profile.industry, profile.scene, -3, 'pending', chain));
+        if (chain2 !== chain) apps.push(app(`ta-auto2-${phone}`, phone, profile.name, profile.company, profile.industry, profile.scene, -3, 'pending', chain2));
+      } else if (bucket === 1) {
+        apps.push(app(`ta-auto-${phone}`, phone, profile.name, profile.company, profile.industry, profile.scene, -4, 'approved', chain));
+        services.push(svc(`ts-auto-${phone}`, chain, -3, 18, '管理员开通 18 天试用', `ta-auto-${phone}`));
+      } else if (bucket === 2) {
+        apps.push(app(`ta-auto-${phone}`, phone, profile.name, profile.company, profile.industry, profile.scene, -45, 'approved', chain));
+        services.push(svc(`ts-auto-${phone}`, chain, -40, 20, '20 天试用已结束', `ta-auto-${phone}`));
+      }
+      return { apps, services };
+    }
+    const version = readJson(TRIAL_SEED_VERSION_KEY, '');
+    let changed = false;
+    Object.keys(users).forEach((phone) => {
+      const record = users[phone];
+      if (version !== TRIAL_SEED_VERSION) {
+        const seed = seeds[phone] || autoSeed(phone);
+        // 保留用户真实提交的申请（非种子 id），仅重置种子数据
+        const realApps = (Array.isArray(record.trialApplications) ? record.trialApplications : []).filter((item) => item && !/^(ta-seed|ta-auto)/.test(String(item.id)));
+        const realServices = (Array.isArray(record.trialServices) ? record.trialServices : []).filter((item) => item && !/^(ts-seed|ts-auto)/.test(String(item.id)));
+        record.trialApplications = [...seed.apps, ...realApps];
+        record.trialServices = [...seed.services, ...realServices];
+        changed = true;
+      } else if (!Array.isArray(record.trialApplications) || !Array.isArray(record.trialServices)) {
+        const seed = seeds[phone] || autoSeed(phone);
+        if (!Array.isArray(record.trialApplications)) { record.trialApplications = seed.apps.map((item) => ({ ...item })); changed = true; }
+        if (!Array.isArray(record.trialServices)) { record.trialServices = seed.services.map((item) => ({ ...item })); changed = true; }
+      }
+    });
+    if (changed) writeJson(USERS_KEY, users);
+    if (version !== TRIAL_SEED_VERSION) writeJson(TRIAL_SEED_VERSION_KEY, TRIAL_SEED_VERSION);
+  }
+  function trialState(record) {
+    const apps = trialApps(record);
+    const services = trialServices(record);
+    // 1) 有待处理的申请 → 申请中（优先级最高）
+    if (apps.some((app) => app && app.status === 'pending')) return 'pending';
+    // 2) 有生效中的试用服务 → 试用中
+    if (services.some(trialActive)) return 'active';
+    // 3) 有申请或服务记录，但服务均已结束 → 已结束
+    if (services.length || apps.length) return 'ended';
+    // 4) 申请与试用服务均为空 → 未试用
+    return 'none';
+  }
+  /* 账号类型（三者互斥，按以下优先级判定）：
+   * 1) 已开通服务（chains 非空）→ 收费会员
+   * 2) 未开通服务，但试用状态为「试用中 / 已结束」→ 试用用户
+   * 3) 其余（申请中 / 未试用）→ 注册用户
+   */
+  const ACCOUNT_TYPE_TEXT = { paid: '收费会员', trial: '试用用户', registered: '注册用户' };
+  function accountType(record) {
+    if (!record) return 'registered';
+    if (userChainList(record).length) return 'paid';
+    const state = trialState(record);
+    if (state === 'active' || state === 'ended') return 'trial';
+    return 'registered';
+  }
+  function accountTypeHtml(record) {
+    const type = accountType(record);
+    return `<span class="admin-badge ${type}">${ACCOUNT_TYPE_TEXT[type]}</span>`;
+  }
+
+  function trialStatusHtml(phone) {
+    const state = trialState(users[phone]);
+    const cls = `trial-${state}`;
+    const gear = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.04A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.04A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.04A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.04a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.04a1.7 1.7 0 0 0-1.56 1Z"/></svg>';
+    return `<span class="admin-trial-cell"><span class="admin-badge ${cls}">${TRIAL_STATE_TEXT[state]}</span><button type="button" class="admin-row-btn" title="查看试用申请与开通服务" data-user-trial="${escapeHtml(phone)}">${gear}</button></span>`;
+  }
+  const trialPad = (value) => String(value).padStart(2, '0');
+  function fmtTrialDateTime(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return `${date.getFullYear()}-${trialPad(date.getMonth() + 1)}-${trialPad(date.getDate())} ${trialPad(date.getHours())}:${trialPad(date.getMinutes())}`;
+  }
+  function trialInputValue(value) {
+    const date = value ? new Date(value) : new Date();
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${trialPad(date.getMonth() + 1)}-${trialPad(date.getDate())}T${trialPad(date.getHours())}:${trialPad(date.getMinutes())}`;
+  }
+  function trialIsoValue(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+  }
+  function trialRemainText(service) {
+    const diff = new Date(service.endAt).getTime() - Date.now();
+    if (!Number.isFinite(diff) || diff <= 0) return '已到期';
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    return days > 0 ? `剩 ${days} 天 ${hours} 小时` : `剩 ${hours} 小时`;
+  }
+  function trialRemainHtml(service) {
+    if (!trialActive(service)) return '<span class="admin-trial-remain is-expired">已到期</span>';
+    const diff = new Date(service.endAt).getTime() - Date.now();
+    const days = Math.floor(diff / 86400000);
+    const cls = days <= 2 ? ' is-soon' : '';
+    return `<span class="admin-trial-remain${cls}">${trialRemainText(service)}</span>`;
+  }
+
+  const trialLayer = $('#trialDialogLayer');
+  const trialOpenLayer = $('#trialOpenDialogLayer');
+  const trialEndLayer = $('#trialEndLayer');
+  const trialDetailLayer = $('#trialDetailLayer');
+  let trialPhone = '';
+  let trialTab = 'applications';
+  let trialOpenContext = null;
+  let trialEndId = '';
+  let trialDetailId = '';
+  let trialOpenReturnDetail = ''; // 从详情弹窗进入「调整期限」时记录服务 id，关闭后返回详情
+
+  function setTrialTab(tab) {
+    trialTab = tab;
+    $$('[data-trial-tab]', trialLayer).forEach((button) => {
+      const active = button.dataset.trialTab === tab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    $$('[data-trial-panel]', trialLayer).forEach((panel) => {
+      const active = panel.dataset.trialPanel === tab;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+    });
+  }
+  function renderTrialDialog() {
+    const record = users[trialPhone] || {};
+    const apps = trialApps(record);
+    const services = trialServices(record);
+    const state = trialState(record);
+    $('#trialDialogUser').innerHTML = `用户：${escapeHtml(trialPhone)}${record.username ? `（${escapeHtml(record.username)}）` : ''}<span class="admin-badge trial-${state} admin-trial-head-badge">${TRIAL_STATE_TEXT[state]}</span>`;
+    $('#trialAppCount').textContent = String(apps.length);
+    $('#trialServiceCount').textContent = String(services.length);
+
+    // 申请按批次分组：同一时间提交的 N 条产业链需求合并为一张卡片
+    const batches = [];
+    const batchMap = new Map();
+    apps.forEach((app) => {
+      const key = String(app.appliedAt || '');
+      if (!batchMap.has(key)) {
+        const batch = { appliedAt: app.appliedAt, applicant: app.applicant || record.username || '', phone: app.phone || trialPhone, company: app.company || '', industry: app.industry || '', scene: app.scene || app.note || '', items: [] };
+        batchMap.set(key, batch);
+        batches.push(batch);
+      }
+      batchMap.get(key).items.push(app);
+    });
+    const appList = $('#trialAppList');
+    appList.innerHTML = batches.map((batch, index) => {
+      const field = (label, value) => `<div class="admin-trial-apply-field"><span>${label}</span><b>${escapeHtml(value || '—')}</b></div>`;
+      const rows = batch.items.map((app) => {
+        const status = app.status === 'approved' ? '<span class="admin-badge ok">已开通</span>'
+          : app.status === 'rejected' ? '<span class="admin-badge off">已忽略</span>'
+            : '<span class="admin-badge warn">待处理</span>';
+        // 已开通的申请可查看对应试用服务详情（期限 / 备注 / 提前结束）
+        const linked = app.status === 'approved'
+          ? trialServices(record).find((service) => service.applicationId === app.id)
+            || trialServices(record).find((service) => service.name === app.name)
+          : null;
+        const detailBtn = linked
+          ? `<button type="button" class="admin-trial-btn" data-trial-detail="${escapeHtml(linked.id)}">查看详情</button>`
+          : '';
+        const op = app.status === 'pending'
+          ? `<span class="admin-trial-actions"><button type="button" class="admin-trial-btn is-primary" data-trial-app-open="${escapeHtml(app.id)}" data-name="${escapeHtml(app.name)}">开通试用</button><button type="button" class="admin-trial-btn is-danger" data-trial-app-reject="${escapeHtml(app.id)}">忽略</button></span>`
+          : `<span class="admin-trial-actions">${detailBtn || '<span class="td-sub">—</span>'}</span>`;
+        return `<div class="admin-trial-chain-row"><span class="admin-trial-chain-name"><i class="admin-trial-chain-dot"></i>${escapeHtml(app.name)}</span><span>${status}</span><span>${op}</span></div>`;
+      }).join('');
+      return `<article class="admin-trial-apply-card">
+        <div class="admin-trial-apply-head">
+          <span class="admin-trial-apply-head-title"><i class="admin-trial-apply-index">${index + 1}</i>申请基本信息<span class="admin-trial-apply-time"> · ${batch.items.length} 条产业链需求</span></span>
+          <span class="admin-trial-apply-time">申请时间：${fmtTrialDateTime(batch.appliedAt)}</span>
+        </div>
+        <div class="admin-trial-apply-info">
+          ${field('申请人', batch.applicant)}${field('联系电话', batch.phone)}${field('公司名称', batch.company)}${field('所属行业', batch.industry)}
+        </div>
+        <div class="admin-trial-apply-scene"><span>应用场景：</span>${escapeHtml(batch.scene || '—')}</div>
+        <div class="admin-trial-chain-head"><span>产业链名称（${batch.items.length} 条需求）</span><span>申请状态</span><span>操作</span></div>
+        <div class="admin-trial-chain-body">${rows}</div>
+      </article>`;
+    }).join('');
+    $('#trialAppEmpty').hidden = apps.length > 0;
+
+    const serviceBody = $('#trialServiceBody');
+    serviceBody.innerHTML = services.map((service, index) => {
+      const active = trialActive(service);
+      const status = `<span class="admin-svc-status${active ? '' : ' is-expired'}"><i aria-hidden="true"></i>${active ? '试用中' : '已结束'}</span>`;
+      // 已结束的服务保留「调整期限」「结束」按钮位置，但置灰不可点击，保持结构完整
+      const op = `<span class="admin-trial-actions"><button type="button" class="admin-trial-btn" data-trial-detail="${escapeHtml(service.id)}">查看详情</button><button type="button" class="admin-trial-btn is-primary" data-trial-service-edit="${escapeHtml(service.id)}" data-name="${escapeHtml(service.name)}"${active ? '' : ' disabled'}>调整期限</button><button type="button" class="admin-trial-btn is-danger" data-trial-service-end="${escapeHtml(service.id)}" data-name="${escapeHtml(service.name)}"${active ? '' : ' disabled'}>结束</button></span>`;
+      return `<tr><td class="td-sub">${index + 1}</td><td><span class="admin-trial-name">${escapeHtml(service.name)}</span></td><td class="td-sub">${fmtTrialDateTime(service.startAt)}</td><td class="td-sub">${fmtTrialDateTime(service.endAt)}</td><td>${trialRemainHtml(service)}</td><td>${status}</td><td class="td-scene">${escapeHtml(service.note || '—')}</td><td>${op}</td></tr>`;
+    }).join('');
+    $('#trialServiceEmpty').hidden = services.length > 0;
+
+    $$('[data-trial-app-open]', appList).forEach((button) => button.addEventListener('click', () => {
+      openTrialOpenDialog({ name: button.dataset.name, applicationId: button.dataset.trialAppOpen });
+    }));
+    $$('[data-trial-app-reject]', appList).forEach((button) => button.addEventListener('click', () => {
+      const app = trialApps(users[trialPhone]).find((item) => item.id === button.dataset.trialAppReject);
+      if (!app) return;
+      app.status = 'rejected';
+      saveUsers();
+      renderTrialDialog();
+      renderUsers();
+      toast(`已忽略「${app.name}」的试用申请`);
+    }));
+    $$('[data-trial-service-edit]', serviceBody).forEach((button) => button.addEventListener('click', () => {
+      openTrialOpenDialog({ serviceId: button.dataset.trialServiceEdit, name: button.dataset.name });
+    }));
+    $$('[data-trial-service-end]', serviceBody).forEach((button) => button.addEventListener('click', () => {
+      openTrialEndDialog(button.dataset.trialServiceEnd, button.dataset.name);
+    }));
+    // 两个页签共用的「查看详情」入口
+    $$('[data-trial-detail]', trialLayer).forEach((button) => button.addEventListener('click', () => {
+      openTrialDetailDialog(button.dataset.trialDetail);
+    }));
+  }
+  function openTrialDialog(phone) {
+    trialPhone = phone;
+    setTrialTab('applications');
+    renderTrialDialog();
+    openDialogLayer(trialLayer);
+  }
+  function closeTrialDialog() { closeDialogLayer(trialLayer); }
+
+  function openTrialOpenDialog(context) {
+    trialOpenContext = Object.assign({ phone: trialPhone, name: '', serviceId: '', applicationId: '' }, context || {});
+    const record = users[trialOpenContext.phone];
+    if (!record) return;
+    const names = serviceCatalog().map((entry) => entry.name);
+    // 已有生效试用的产业链不再重复开通；调整期限时保留当前产业链
+    const activeNames = new Set(trialServices(record).filter(trialActive).map((item) => item.name));
+    const choices = trialOpenContext.serviceId
+      ? [...new Set([...names, trialOpenContext.name].filter(Boolean))]
+      : names.filter((name) => !activeNames.has(name));
+    const current = trialOpenContext.name && choices.includes(trialOpenContext.name) ? trialOpenContext.name : choices[0] || '';
+    $('#trialOpenChain').innerHTML = choices.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    $('#trialOpenChain').value = current;
+    // 从申请记录开通 / 调整期限时，产业链已确定，改为只读文本展示名称
+    const chainLocked = Boolean(trialOpenContext.serviceId || trialOpenContext.applicationId || trialOpenContext.name);
+    $('#trialOpenChain').disabled = chainLocked;
+    $('#trialOpenChainField').hidden = chainLocked;
+    $('#trialOpenChainStatic').hidden = !chainLocked;
+    $('#trialOpenChainName').textContent = current || '—';
+    const service = trialOpenContext.serviceId
+      ? trialServices(record).find((item) => item.id === trialOpenContext.serviceId) : null;
+    const startAt = service ? service.startAt : new Date().toISOString();
+    const endAt = service ? service.endAt : new Date(Date.now() + 7 * 86400000).toISOString();
+    $('#trialOpenStart').value = trialInputValue(startAt);
+    $('#trialOpenEnd').value = trialInputValue(endAt);
+    $('#trialOpenNote').value = service ? (service.note || '') : '';
+    $('#trialOpenError').hidden = true;
+    $('#trialOpenTitle').textContent = service ? '调整试用期限' : '开通试用服务';
+    $('#trialOpenSave').textContent = service ? '保存调整' : '确认开通';
+    $('#trialOpenUser').textContent = `用户：${trialOpenContext.phone}${record.username ? `（${record.username}）` : ''}`;
+    openDialogLayer(trialOpenLayer);
+  }
+  function closeTrialOpenDialog() {
+    closeDialogLayer(trialOpenLayer);
+    trialOpenContext = null;
+    // 若是从详情弹窗进入的调整期限，关闭后回到详情弹窗
+    const backTo = trialOpenReturnDetail;
+    trialOpenReturnDetail = '';
+    if (backTo) openTrialDetailDialog(backTo);
+  }
+  function saveTrialOpen() {
+    if (!trialOpenContext) return;
+    const record = users[trialOpenContext.phone];
+    if (!record) return closeTrialOpenDialog();
+    const name = $('#trialOpenChain').value;
+    const startAt = trialIsoValue($('#trialOpenStart').value);
+    const endAt = trialIsoValue($('#trialOpenEnd').value);
+    const showError = (message) => { const node = $('#trialOpenError'); node.textContent = message; node.hidden = false; };
+    if (!name) return showError($('#trialOpenChain').options.length ? '请选择产业链' : '该用户暂无可开通的产业链');
+    if (!startAt || !endAt) return showError('请选择开始时间和结束时间');
+    if (new Date(endAt).getTime() <= new Date(startAt).getTime()) return showError('结束时间必须晚于开始时间');
+    const note = $('#trialOpenNote').value.trim();
+    if (trialOpenContext.serviceId) {
+      const service = trialServices(record).find((item) => item.id === trialOpenContext.serviceId);
+      if (!service) return closeTrialOpenDialog();
+      service.startAt = startAt;
+      service.endAt = endAt;
+      service.note = note;
+      toast(`「${service.name}」试用期限已调整`);
+    } else {
+      if (trialServices(record).some((item) => item.name === name && trialActive(item))) {
+        return showError('该产业链已有生效中的试用服务，无需重复开通');
+      }
+      const service = { id: trialId(), name, startAt, endAt, openedAt: new Date().toISOString(), note, applicationId: trialOpenContext.applicationId || '' };
+      record.trialServices.push(service);
+      if (trialOpenContext.applicationId) {
+        const app = trialApps(record).find((item) => item.id === trialOpenContext.applicationId);
+        if (app) app.status = 'approved';
+      }
+      toast(`已为 ${trialOpenContext.phone} 开通「${name}」试用服务`);
+    }
+    saveUsers();
+    closeTrialOpenDialog();
+    renderTrialDialog();
+    renderUsers();
+  }
+  function openTrialEndDialog(id, name) {
+    trialEndId = id;
+    $('#trialEndText').innerHTML = `确认结束用户 <b>${escapeHtml(trialPhone)}</b> 的「<b>${escapeHtml(name)}</b>」试用服务？`;
+    openDialogLayer(trialEndLayer);
+  }
+  function closeTrialEndDialog() { closeDialogLayer(trialEndLayer); trialEndId = ''; }
+
+  /* 试用服务详情弹窗：申请列表与服务列表共用，支持修改备注、调整期限、提前结束 */
+  function openTrialDetailDialog(serviceId) {
+    const service = trialServices(users[trialPhone]).find((item) => item.id === serviceId);
+    if (!service) return;
+    trialDetailId = serviceId;
+    const active = trialActive(service);
+    const remainText = active ? trialRemainText(service) : '已到期';
+    const row = (label, value) => `<div class="admin-od-row"><span>${label}</span><b>${escapeHtml(value || '—')}</b></div>`;
+    $('#trialDetailTitle').textContent = `试用服务详情 · ${service.name}`;
+    $('#trialDetailSub').textContent = `用户：${trialPhone}${(users[trialPhone] || {}).username ? `（${users[trialPhone].username}）` : ''}`;
+    $('#trialDetailBody').innerHTML = [
+      row('产业链名称', service.name),
+      row('开通时间', fmtTrialDateTime(service.startAt)),
+      row('到期时间', fmtTrialDateTime(service.endAt)),
+      row('剩余时间', remainText),
+      row('试用状态', active ? '试用中' : '已结束')
+    ].join('');
+    $('#trialDetailNote').value = service.note || '';
+    $('#trialDetailError').hidden = true;
+    // 已结束的服务不允许再调整期限或提前结束，仅可查看与修改备注
+    $('#trialDetailEdit').hidden = !active;
+    $('#trialDetailEnd').hidden = !active;
+    $('#trialDetailSave').hidden = false;
+    openDialogLayer(trialDetailLayer);
+  }
+  function closeTrialDetailDialog() {
+    closeDialogLayer(trialDetailLayer);
+    trialDetailId = '';
+  }
+  function saveTrialDetailNote() {
+    const service = trialServices(users[trialPhone]).find((item) => item.id === trialDetailId);
+    if (!service) return closeTrialDetailDialog();
+    service.note = $('#trialDetailNote').value.trim();
+    saveUsers();
+    toast(`「${service.name}」备注已更新`);
+    closeTrialDetailDialog();
+    renderTrialDialog();
+  }
+  function editTrialDetailPeriod() {
+    const service = trialServices(users[trialPhone]).find((item) => item.id === trialDetailId);
+    if (!service) return closeTrialDetailDialog();
+    const context = { serviceId: service.id, name: service.name };
+    // 先收起详情弹窗，再在同样层级上打开调整期限弹窗；关闭或保存后自动回到详情
+    trialOpenReturnDetail = service.id;
+    closeDialogLayer(trialDetailLayer);
+    openTrialOpenDialog(context);
+  }
+  function endTrialFromDetail() {
+    const service = trialServices(users[trialPhone]).find((item) => item.id === trialDetailId);
+    if (!service) return closeTrialDetailDialog();
+    openTrialEndDialog(service.id, service.name);
+  }
+
+  function confirmTrialEnd() {
+    const service = trialServices(users[trialPhone]).find((item) => item.id === trialEndId);
+    if (service) {
+      service.endAt = new Date().toISOString();
+      service.note = service.note ? `${service.note}（提前结束）` : '管理员提前结束';
+      saveUsers();
+      toast(`「${service.name}」试用服务已结束`);
+    }
+    closeTrialEndDialog();
+    renderTrialDialog();
+    renderUsers();
+    // 详情弹窗开着时同步刷新（结束后按钮自动收起）
+    if (trialDetailId && trialDetailLayer.classList.contains('is-open')) {
+      const current = trialDetailId;
+      openTrialDetailDialog(current);
+    }
+  }
+
+  $$('[data-trial-tab]', trialLayer).forEach((button) => button.addEventListener('click', () => setTrialTab(button.dataset.trialTab)));
+  $('#trialDialogClose').addEventListener('click', closeTrialDialog);
+  $('#trialDialogOk').addEventListener('click', closeTrialDialog);
+  trialLayer.addEventListener('click', (event) => { if (event.target === trialLayer) closeTrialDialog(); });
+  $('#trialAddBtn').addEventListener('click', () => openTrialOpenDialog({}));
+  $('#trialOpenDialogClose').addEventListener('click', closeTrialOpenDialog);
+  $('#trialOpenCancel').addEventListener('click', closeTrialOpenDialog);
+  trialOpenLayer.addEventListener('click', (event) => { if (event.target === trialOpenLayer) closeTrialOpenDialog(); });
+  $('#trialOpenSave').addEventListener('click', saveTrialOpen);
+  $$('[data-trial-days]').forEach((button) => button.addEventListener('click', () => {
+    const start = trialIsoValue($('#trialOpenStart').value) || new Date().toISOString();
+    const end = new Date(new Date(start).getTime() + Number(button.dataset.trialDays) * 86400000);
+    $('#trialOpenEnd').value = trialInputValue(end.toISOString());
+    $('#trialOpenError').hidden = true;
+  }));
+  $('#trialEndClose').addEventListener('click', closeTrialEndDialog);
+  $('#trialEndCancel').addEventListener('click', closeTrialEndDialog);
+  $('#trialEndConfirm').addEventListener('click', confirmTrialEnd);
+  trialEndLayer.addEventListener('click', (event) => { if (event.target === trialEndLayer) closeTrialEndDialog(); });
+
+  $('#trialDetailClose').addEventListener('click', closeTrialDetailDialog);
+  $('#trialDetailSave').addEventListener('click', saveTrialDetailNote);
+  $('#trialDetailEdit').addEventListener('click', editTrialDetailPeriod);
+  $('#trialDetailEnd').addEventListener('click', endTrialFromDetail);
+  trialDetailLayer.addEventListener('click', (event) => { if (event.target === trialDetailLayer) closeTrialDetailDialog(); });
 
   function updateUserBatchButtons() {
     const count = userSelection.size;
@@ -931,8 +1483,11 @@
     userPage = 1;
     renderUsers();
   });
+  $('#userTypeFilter').addEventListener('change', (event) => { userTypeFilter = event.target.value; userPage = 1; renderUsers(); });
   $('#userRegStart').addEventListener('change', (event) => { userRegStart = event.target.value; userPage = 1; renderUsers(); });
   $('#userRegEnd').addEventListener('change', (event) => { userRegEnd = event.target.value; userPage = 1; renderUsers(); });
+  $('#userLoginStart').addEventListener('change', (event) => { userLoginStart = event.target.value; userPage = 1; renderUsers(); });
+  $('#userLoginEnd').addEventListener('change', (event) => { userLoginEnd = event.target.value; userPage = 1; renderUsers(); });
 
   /* ---------- 弹窗通用开关 ---------- */
   function openDialogLayer(layer) { layer.classList.add('is-open'); layer.setAttribute('aria-hidden', 'false'); }
@@ -943,6 +1498,36 @@
     { name: '六大未来产业', chains: ['量子科技', '生物制造', '绿色氢能和核聚变能', '脑机接口', '具身智能', '6G'] },
     { name: '六张网', chains: ['水网', '新型电网', '算力网', '新一代通信网', '城市地下管网', '物联网'] }
   ];
+
+  /* 原生 date 输入未选值时显示「yyyy/mm/日」，无法用 placeholder 覆盖。
+   * 这里给每个日期框加一层中文提示（开始时间 / 截止时间），并在值变化时同步显隐。 */
+  (function initDatePlaceholder() {
+    $$('.admin-date-range input[type="date"]').forEach((input) => {
+      if (input.dataset.datePhReady) return;
+      input.dataset.datePhReady = '1';
+      const label = String(input.getAttribute('aria-label') || '');
+      const text = /起$/.test(label) ? '开始时间' : /止$/.test(label) ? '截止时间' : '选择日期';
+      // 外层包裹相对定位容器，便于放置提示层
+      const box = document.createElement('span');
+      box.className = 'admin-date-cell';
+      input.parentNode.insertBefore(box, input);
+      box.appendChild(input);
+      const mask = document.createElement('span');
+      mask.className = 'admin-date-mask';
+      mask.textContent = text;
+      box.appendChild(mask);
+      const sync = () => {
+        const empty = !input.value;
+        input.classList.toggle('is-empty', empty);
+        mask.hidden = !empty;
+      };
+      input.addEventListener('input', sync);
+      input.addEventListener('change', sync);
+      input.addEventListener('focus', () => { if (!input.value) mask.hidden = true; });
+      input.addEventListener('blur', () => { if (!input.value) mask.hidden = false; });
+      sync();
+    });
+  })();
 
   /* 用户列表「已开通服务」筛选：两级选择（左侧产业分类 → 右侧具体服务） */
   (function initUserServiceFilter() {
@@ -2833,7 +3418,6 @@
 
   function openUserDetail(phone) {
     const record = users[phone] || {};
-    const paid = record.type === 'paid';
     const disabled = userStatus(record) === 'disabled';
     userDetailPhone = phone;
     userDetailChainExpanded = false;
@@ -2852,7 +3436,7 @@
       <div class="admin-detail-row"><span>用户ID</span><b>${escapeHtml(userUid(phone))}</b></div>
       <div class="admin-detail-row"><span>手机号</span><b>${escapeHtml(phone)}</b></div>
       <div class="admin-detail-row"><span>用户名</span><b>${record.username ? escapeHtml(record.username) : '未设置'}</b></div>
-      <div class="admin-detail-row"><span>账号类型</span><b>${paid ? '收费会员' : '注册用户'}</b></div>
+      <div class="admin-detail-row"><span>账号类型</span><b>${ACCOUNT_TYPE_TEXT[accountType(record)]}</b></div>
       <div class="admin-detail-row"><span>状态</span><b>${disabled ? '停用' : '正常'}</b></div>
       <div class="admin-detail-row"><span>注册时间</span><b>${fmtDate(record.createdAt)}</b></div>
       <div class="admin-detail-row"><span>最近登录</span><b>${fmtDate(record.lastLoginAt)}</b></div>`;
@@ -2999,9 +3583,9 @@
   let adminAccounts = readJson(ACCOUNTS_KEY, null);
   if (!Array.isArray(adminAccounts)) {
     adminAccounts = [
-      { name: '宋家辉', phone: '13800138000', account: 'admin', role: '超级管理员', status: '启用', builtin: true, lastLoginAt: '2026-11-16T09:30:00+08:00' },
-      { name: '运营专员', phone: '13900139000', account: 'yunying01', role: '运营', status: '启用', lastLoginAt: '2026-11-15T18:04:00+08:00' },
-      { name: '客服小五', phone: '13700137000', account: 'kefu05', role: '客服', status: '停用', lastLoginAt: '2026-11-08T11:26:00+08:00' }
+      { name: '宋家辉', phone: '13800138000', account: 'admin', role: '超级管理员', status: '启用', builtin: true, createdAt: '2026-11-01T09:12:40+08:00', lastLoginAt: '2026-11-16T09:30:00+08:00' },
+      { name: '运营专员', phone: '13900139000', account: 'yunying01', role: '运营', status: '启用', createdAt: '2026-11-05T14:23:10+08:00', lastLoginAt: '2026-11-15T18:04:00+08:00' },
+      { name: '客服小五', phone: '13700137000', account: 'kefu05', role: '客服', status: '停用', createdAt: '2026-11-08T11:45:17+08:00', lastLoginAt: '2026-11-08T11:26:00+08:00' }
     ];
     writeJson(ACCOUNTS_KEY, adminAccounts);
   } else {
@@ -3013,6 +3597,14 @@
       defaultSuper.account = 'admin';
       changed = true;
     }
+    // 兼容旧数据：补全创建时间（老数据无该字段，按登录时间往前推，保证早于最近登录）
+    adminAccounts.forEach((account, index) => {
+      if (account.createdAt) return;
+      const loginTime = account.lastLoginAt ? new Date(account.lastLoginAt).getTime() : NaN;
+      const base = Number.isNaN(loginTime) ? Date.now() - (20 + index * 5) * 86400000 : loginTime - (3 + index) * 86400000;
+      account.createdAt = new Date(base).toISOString();
+      changed = true;
+    });
     if (changed) writeJson(ACCOUNTS_KEY, adminAccounts);
   }
   /* 权限树：六个业务模块，每个模块划分「仅查看 / 可管理」两级 */
@@ -3052,19 +3644,252 @@
     if (PERM_LEAVES.includes(item)) return [item];
     return leavesOfModules(...(legacyPermMap[item] || []));
   };
+
+  /* ---------- 前台角色权限：产业图谱（图谱展示 / 产业分析 / 上链企业清单）+ AI 助手 ----------
+   * 结构：
+   *   图谱展示    → 展示形态（完整/折叠，单选互斥）、环节企业清单（入口 + 数据范围 + 查看/操作权限）
+   *   产业分析    → 使用权限（可使用/不可用）、操作权限（能否操作地图与筛选）
+   *   上链企业清单 → 入口 + 数据范围 + 查看/操作权限（与环节清单同构，各自独立配置）
+   *   AI 助手     → 使用开关 + 功能权限（生成/导出/历史）
+   * 存储仍是扁平 perms 数组 + limits，读取/写入时与结构化配置互转。
+   */
+  const FRONT_PERM_TREE = [
+    {
+      id: 'fg-graph',
+      label: '产业图谱',
+      children: [
+        { id: 'fg-view', label: '查看产业图谱', desc: '图谱主体内容与环节节点的展示' },
+        { id: 'fg-collapse', label: '环节收起 / 展开', desc: '允许收起或展开产业链环节' },
+        { id: 'fg-analysis', label: '产业分析页签', desc: '区域分布、注册资本、融资与资质等分析' },
+        { id: 'fg-analysis-op', label: '产业分析操作', desc: '产业环节、地区、地图穿透等筛选操作' },
+        { id: 'fg-company-list', label: '上链企业清单页签', desc: '查看整条产业链的上链企业清单' },
+        { id: 'fg-node-companies', label: '环节企业清单', desc: '点击图谱环节查看该环节企业' },
+        { id: 'fg-filter', label: '筛选功能', desc: '企业筛选、更多筛选与清空筛选' },
+        { id: 'fg-export', label: '下载导出', desc: '导出企业清单、导出 Excel' },
+        { id: 'fg-company-detail', label: '查看企业详情', desc: '查看企业工商、知识产权、诉讼与经营信息' },
+        { id: 'fg-company-action', label: '企业操作', desc: '收藏、对比等业务操作按钮' },
+        { id: 'fg-node-export', label: '环节清单下载', desc: '环节企业清单的导出能力' },
+        { id: 'fg-node-filter', label: '环节清单筛选', desc: '环节企业清单的筛选能力' },
+        { id: 'fg-node-detail', label: '环节清单企业详情', desc: '环节企业清单内查看企业详情' },
+        { id: 'fg-list-export', label: '上链清单下载', desc: '上链企业清单的导出能力' },
+        { id: 'fg-list-filter', label: '上链清单筛选', desc: '上链企业清单的筛选能力' },
+        { id: 'fg-list-detail', label: '上链清单企业详情', desc: '上链企业清单内查看企业详情' }
+      ]
+    },
+    {
+      id: 'fg-ai',
+      label: 'AI 助手',
+      children: [
+        { id: 'fa-chat', label: '智能对话', desc: '与 AI 助手对话，查询企业与产业信息' },
+        { id: 'fa-chain', label: '智能上链', desc: 'AI 一键生成产业链图谱与上链企业清单，含导出与历史任务' }
+      ]
+    }
+  ];
+  const FRONT_PERM_LEAVES = FRONT_PERM_TREE.flatMap((node) => node.children.map((child) => child.id));
+  // AI 助手两个模块的叶子：独立于图谱权限，未开图谱查看时也可单独授权
+  const AI_PERM_LEAVES = ['fa-chat', 'fa-chain'];
+  // 拆分前的旧 AI 叶子：统一迁移为「智能上链」（它们本就是智能上链内部的生成/导出/历史能力）
+  // fa-use 是智能上链入口总开关，同样并入 fa-chain
+  const LEGACY_AI_LEAVES = ['fa-use', 'fa-graph', 'fa-export', 'fa-history'];
+  // 两个企业清单各自的可见条数：0 表示不限制
+  const NODE_LIMIT_KEY = 'nodeCompanyLimit';
+  const LIST_LIMIT_KEY = 'listCompanyLimit';
+  const FRONT_LIMIT_DEFAULT = 3;
+  const FRONT_LIMIT_UNLIMITED = 0;
+  // 两个清单各自的操作权限叶子（下载 / 筛选 / 企业详情），互不影响
+  const NODE_OP_LEAVES = { export: 'fg-node-export', filter: 'fg-node-filter', detail: 'fg-node-detail' };
+  const LIST_OP_LEAVES = { export: 'fg-list-export', filter: 'fg-list-filter', detail: 'fg-list-detail' };
+  const OP_KEYS = ['export', 'filter', 'detail'];
+
+  const ROLE_SCOPES = { admin: '运营角色', front: '前台角色' };
+  const roleScope = (role) => (role && role.scope === 'front' ? 'front' : 'admin');
+  const readLimit = (role, key) => {
+    const raw = role && role.limits ? role.limits[key] : undefined;
+    const value = raw === undefined || raw === null ? FRONT_LIMIT_DEFAULT : Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : FRONT_LIMIT_UNLIMITED;
+  };
+
+  /* 把角色的 perms + limits 还原成结构化配置
+   * data 三态：unlimited（无限制）/ all（有限制但不限条数）/ limit（仅 N 条）
+   */
+  function readFrontConfig(role) {
+    const perms = new Set(Array.isArray(role && role.perms) ? role.perms : []);
+    const roleLimits = (role && role.limits) || {};
+    const nodeRaw = readLimit(role, NODE_LIMIT_KEY);
+    const listRaw = readLimit(role, LIST_LIMIT_KEY);
+
+    // 数据范围三态：unlimited（无限制）/ limited（有限制）；limited 下再看查看范围是全部还是仅 N 条
+    const dataOf = (unlimitedFlag, limitedFlag, limitValue) => {
+      if (unlimitedFlag) return 'unlimited';
+      if (limitedFlag) return 'limited';
+      return limitValue === FRONT_LIMIT_UNLIMITED ? 'unlimited' : 'limited';
+    };
+    const nodeData = dataOf(roleLimits.nodeUnlimited, roleLimits.nodeLimited, nodeRaw);
+    const listData = dataOf(roleLimits.listUnlimited, roleLimits.listLimited, listRaw);
+
+    const readOps = (leaves) => {
+      const enabled = OP_KEYS.some((key) => perms.has(leaves[key]));
+      const out = { op: enabled };
+      OP_KEYS.forEach((key) => { out[key] = enabled && perms.has(leaves[key]); });
+      return out;
+    };
+    const nodeOps = readOps(NODE_OP_LEAVES);
+    const listOps = readOps(LIST_OP_LEAVES);
+
+    // 「开启查看权限」是独立开关：有限制时才可能被勾选，无限制下不参与
+    const viewOf = (unlimited, flag) => !unlimited && flag !== false;
+    const config = {
+      // 图谱展示：完整图谱允许收起/展开
+      mode: perms.has('fg-collapse') ? 'full' : 'collapsed',
+      nodeAccess: perms.has('fg-node-companies'),
+      nodeData,
+      nodeView: viewOf(nodeData === 'unlimited', roleLimits.nodeView),
+      nodeScope: (roleLimits.nodeAll === true || nodeRaw === FRONT_LIMIT_UNLIMITED) ? 'all' : 'limit',
+      nodeLimit: nodeRaw > 0 ? nodeRaw : FRONT_LIMIT_DEFAULT,
+      nodeOp: nodeOps.op,
+      nodeExport: nodeOps.export,
+      nodeFilter: nodeOps.filter,
+      nodeDetail: nodeOps.detail,
+      // 产业分析
+      analysisUse: perms.has('fg-analysis'),
+      analysisOp: perms.has('fg-analysis-op'),
+      // 上链企业清单
+      listAccess: perms.has('fg-company-list'),
+      listData,
+      listView: viewOf(listData === 'unlimited', roleLimits.listView),
+      listScope: (roleLimits.listAll === true || listRaw === FRONT_LIMIT_UNLIMITED) ? 'all' : 'limit',
+      listLimit: listRaw > 0 ? listRaw : FRONT_LIMIT_DEFAULT,
+      listOp: listOps.op,
+      listExport: listOps.export,
+      listFilter: listOps.filter,
+      listDetail: listOps.detail,
+      // AI 助手：两个模块独立勾选，默认均未勾选
+      aiChat: perms.has('fa-chat'),
+      aiChain: perms.has('fa-chain')
+    };
+    return config;
+  }
+
+  /* 结构化配置 → perms 数组 + limits */
+  function writeFrontConfig(config) {
+    const perms = ['fg-view'];
+    const add = (id) => { if (!perms.includes(id)) perms.push(id); };
+    // 图谱展示形态：完整图谱允许收起/展开
+    if (config.mode === 'full') add('fg-collapse');
+
+    // 环节企业清单：无限制时清单直接可用；有限制时需开启查看权限才能查看清单
+    const nodeUnlimited = config.nodeData === 'unlimited';
+    if (nodeUnlimited || config.nodeView) add('fg-node-companies');
+    if (nodeUnlimited) {
+      // 无限制：三项操作能力全部放开
+      OP_KEYS.forEach((key) => add(NODE_OP_LEAVES[key]));
+    } else if (config.nodeOp) {
+      OP_KEYS.forEach((key) => { if (config[`node${key[0].toUpperCase()}${key.slice(1)}`]) add(NODE_OP_LEAVES[key]); });
+    }
+
+    // 产业分析
+    if (config.analysisUse) {
+      add('fg-analysis');
+      if (config.analysisOp) add('fg-analysis-op');
+    }
+
+    // 上链企业清单：无限制时页签直接可用；有限制时需开启查看权限才能查看
+    const listUnlimited = config.listData === 'unlimited';
+    if (listUnlimited || config.listView) add('fg-company-list');
+    if (listUnlimited) {
+      OP_KEYS.forEach((key) => add(LIST_OP_LEAVES[key]));
+    } else if (config.listOp) {
+      OP_KEYS.forEach((key) => { if (config[`list${key[0].toUpperCase()}${key.slice(1)}`]) add(LIST_OP_LEAVES[key]); });
+    }
+
+    // AI 助手：两个模块各自独立；智能上链包含其内部的生成、导出与历史任务能力
+    if (config.aiChat) add('fa-chat');
+    if (config.aiChain) add('fa-chain');
+
+    // 条数：无限制写 0；有限制下「仅可查看 N 条」写 N，「允许查看全部」也写 0
+    const nodeLimit = config.nodeData === 'limited' && config.nodeView && config.nodeScope === 'limit'
+      ? Math.max(1, Number(config.nodeLimit) || FRONT_LIMIT_DEFAULT) : FRONT_LIMIT_UNLIMITED;
+    const listLimit = config.listData === 'limited' && config.listView && config.listScope === 'limit'
+      ? Math.max(1, Number(config.listLimit) || FRONT_LIMIT_DEFAULT) : FRONT_LIMIT_UNLIMITED;
+    return {
+      perms,
+      limits: {
+        [NODE_LIMIT_KEY]: nodeLimit,
+        [LIST_LIMIT_KEY]: listLimit,
+        nodeUnlimited,
+        listUnlimited,
+        nodeView: Boolean(config.nodeView),
+        listView: Boolean(config.listView),
+        nodeAll: config.nodeData === 'limited' && config.nodeScope === 'all',
+        listAll: config.listData === 'limited' && config.listScope === 'all',
+        nodeLimited: config.nodeData === 'limited',
+        listLimited: config.listData === 'limited'
+      }
+    };
+  }
   let roles = readJson(ROLES_KEY, null);
   if (!Array.isArray(roles)) {
     roles = [
-      { role: '超级管理员', perms: [...PERM_LEAVES], status: '正常', createdAt: '2026-11-01T09:12:40+08:00', builtin: true },
-      { role: '运营', perms: leavesOfModules('graph-display', 'graph-price', 'home', 'users'), status: '正常', createdAt: '2026-11-05T14:23:10+08:00' },
-      { role: '客服', perms: leavesOfModules('users'), status: '正常', createdAt: '2026-11-08T11:45:17+08:00' },
-      { role: '数据维护', perms: leavesOfModules('graph-display', 'graph-price'), status: '正常', createdAt: '2026-11-10T16:30:21+08:00' }
+      { role: '超级管理员', scope: 'admin', perms: [...PERM_LEAVES], status: '正常', createdAt: '2026-11-01T09:12:40+08:00', updatedAt: '2026-11-14T10:24:36+08:00', builtin: true },
+      { role: '运营', scope: 'admin', perms: leavesOfModules('graph-display', 'graph-price', 'home', 'users'), status: '正常', createdAt: '2026-11-05T14:23:10+08:00', updatedAt: '2026-11-13T09:41:52+08:00' },
+      { role: '客服', scope: 'admin', perms: leavesOfModules('users'), status: '正常', createdAt: '2026-11-08T11:45:17+08:00', updatedAt: '2026-11-08T11:45:17+08:00' },
+      { role: '数据维护', scope: 'admin', perms: leavesOfModules('graph-display', 'graph-price'), status: '正常', createdAt: '2026-11-10T16:30:21+08:00', updatedAt: '2026-11-15T15:07:44+08:00' },
+      // 前台角色：默认仅「试用用户」——完整图谱可收起展开，两个清单均为有限制仅可查看 3 条，产业分析默认可使用但无操作权限
+      {
+        role: '试用用户', scope: 'front', status: '正常', createdAt: '2026-11-12T10:08:00+08:00', updatedAt: '2026-11-12T10:08:00+08:00', builtin: true,
+        perms: ['fg-view', 'fg-collapse', 'fg-node-companies', 'fg-company-list', 'fg-analysis'],
+        limits: {
+          [NODE_LIMIT_KEY]: FRONT_LIMIT_DEFAULT, [LIST_LIMIT_KEY]: FRONT_LIMIT_DEFAULT,
+          nodeLimited: true, nodeUnlimited: false, nodeView: true, nodeAll: false,
+          listLimited: true, listUnlimited: false, listView: true, listAll: false
+        }
+      }
     ];
     writeJson(ROLES_KEY, roles);
   } else {
-    // 兼容旧数据：旧权限 id 展开为新叶子 id；可管理自动补齐仅查看；补状态与创建时间
+    // 兼容旧数据：旧权限 id 展开为新叶子 id；可管理自动补齐仅查看；补状态、创建时间与角色分类
     let changed = false;
     roles.forEach((role, index) => {
+      if (!role.scope) { role.scope = 'admin'; changed = true; }
+      if (role.scope === 'front') {
+        // AI 助手权限模型收敛为「智能对话 / 智能上链」两个模块。
+        // 必须在过滤前判断：旧叶子（fa-use / fa-graph / fa-export / fa-history）不在新前台树里，
+        // 若先过滤就会被静默丢弃，导致升级后 AI 能力被意外收回。
+        const rawPerms = Array.isArray(role.perms) ? role.perms : [];
+        const hasLegacyAi = LEGACY_AI_LEAVES.some((id) => rawPerms.includes(id));
+        const migratedPerms = hasLegacyAi
+          ? rawPerms.filter((id) => !LEGACY_AI_LEAVES.includes(id)).concat('fa-chain')
+          : rawPerms;
+        // 前台角色：过滤掉不属于前台权限树的旧 id
+        const perms = migratedPerms.filter((id) => FRONT_PERM_LEAVES.includes(id));
+        if (!perms.length) perms.push('fg-view', 'fg-collapse');
+        // 拆分前的旧叶子补齐：历史角色只配了 fg-export / fg-filter / fg-company-detail 时，
+        // 迁移为两个清单各自的操作叶子，避免升级后被静默拦截
+        const legacyMap = { 'fg-export': ['fg-node-export', 'fg-list-export'], 'fg-filter': ['fg-node-filter', 'fg-list-filter'], 'fg-company-detail': ['fg-node-detail', 'fg-list-detail'] };
+        Object.keys(legacyMap).forEach((legacy) => {
+          if (perms.includes(legacy)) legacyMap[legacy].forEach((leaf) => { if (!perms.includes(leaf)) perms.push(leaf); });
+        });
+        if (perms.join('|') !== (role.perms || []).join('|')) { role.perms = perms; changed = true; }
+        // 旧数据只有 companyLimit：迁移为两个清单各自的条数
+        const limits = role.limits || {};
+        if (limits[NODE_LIMIT_KEY] === undefined || limits[LIST_LIMIT_KEY] === undefined) {
+          const legacy = Number(limits.companyLimit);
+          const value = Number.isFinite(legacy) && legacy >= 0 ? Math.floor(legacy) : FRONT_LIMIT_DEFAULT;
+          // 两个清单保持一致：同为「有限制 + 开启查看权限 + 仅可查看 N 条」
+          role.limits = Object.assign({}, limits, {
+            [NODE_LIMIT_KEY]: value,
+            [LIST_LIMIT_KEY]: value,
+            nodeLimited: value > 0,
+            nodeUnlimited: value === 0,
+            nodeView: value > 0,
+            listLimited: value > 0,
+            listUnlimited: value === 0,
+            listView: value > 0
+          });
+          changed = true;
+        }
+        return;
+      }
       const expanded = [];
       (role.perms || []).forEach((item) => {
         legacyPermToLeaves(item).forEach((leaf) => { if (!expanded.includes(leaf)) expanded.push(leaf); });
@@ -3076,6 +3901,8 @@
       if (expanded.join('|') !== (role.perms || []).join('|')) { role.perms = expanded; changed = true; }
       if (!role.status) { role.status = '正常'; changed = true; }
       if (!role.createdAt) { role.createdAt = new Date(Date.now() - (roles.length - index) * 86400000).toISOString(); changed = true; }
+      // 兼容旧数据：补全更新时间（旧数据无该字段时以创建时间兜底）
+      if (!role.updatedAt) { role.updatedAt = role.createdAt || new Date().toISOString(); changed = true; }
     });
     const superRole = roles.find((item) => item.role === '超级管理员');
     if (superRole) {
@@ -3083,16 +3910,68 @@
       if (superRole.perms.join('|') !== PERM_LEAVES.join('|')) { superRole.perms = [...PERM_LEAVES]; changed = true; }
       if (superRole.status !== '正常') { superRole.status = '正常'; changed = true; }
     }
+    // 保证前台至少存在一个默认「试用用户」角色
+    if (!roles.some((role) => roleScope(role) === 'front')) {
+      const seedNow = new Date().toISOString();
+      roles.push({
+        role: '试用用户', scope: 'front', status: '正常', createdAt: seedNow, updatedAt: seedNow, builtin: true,
+        perms: ['fg-view', 'fg-collapse', 'fg-node-companies', 'fg-company-list', 'fg-analysis'],
+        limits: {
+          [NODE_LIMIT_KEY]: FRONT_LIMIT_DEFAULT, [LIST_LIMIT_KEY]: FRONT_LIMIT_DEFAULT,
+          nodeLimited: true, nodeUnlimited: false, nodeView: true, nodeAll: false,
+          listLimited: true, listUnlimited: false, listView: true, listAll: false
+        }
+      });
+      changed = true;
+    }
+    // 一次性迁移：默认角色「试用用户」的产业分析改为「可使用 + 无操作权限」
+    if (readJson(ROLES_SEED_VERSION_KEY, '') !== ROLES_SEED_VERSION) {
+      roles.forEach((role) => {
+        if (roleScope(role) !== 'front' || !role.builtin) return;
+        const perms = (role.perms || []).filter((id) => id !== 'fg-analysis-op');
+        if (!perms.includes('fg-analysis')) perms.push('fg-analysis');
+        if (perms.join('|') !== (role.perms || []).join('|')) { role.perms = perms; changed = true; }
+      });
+      writeJson(ROLES_SEED_VERSION_KEY, ROLES_SEED_VERSION);
+      changed = true;
+    }
+    // 一次性修复：上链企业清单的「查看权限」与「环节企业清单」保持一致。
+    // 旧迁移逻辑曾把 listLimited / listView 写成 false，导致上链清单默认不开放查看权限，
+    // 与环节清单的默认值不一致；这里仅在「环节已开放查看、上链却未开放」时对齐一次，
+    // 不覆盖运营人员已主动配置过的清单。
+    if (readJson(LIST_VIEW_ALIGN_KEY, '') !== LIST_VIEW_ALIGN_VERSION) {
+      roles.forEach((role) => {
+        if (roleScope(role) !== 'front') return;
+        const limits = role.limits || {};
+        const nodeUnlimited = limits.nodeUnlimited === true;
+        const nodeLimited = limits.nodeLimited === true || (!nodeUnlimited && Number(limits[NODE_LIMIT_KEY]) > 0);
+        const nodeViewOn = nodeUnlimited || (nodeLimited && limits.nodeView !== false);
+        const listViewOn = limits.listUnlimited === true || (limits.listLimited === true && limits.listView !== false);
+        if (!nodeViewOn || listViewOn) return;
+        role.limits = Object.assign({}, limits, {
+          listUnlimited: nodeUnlimited,
+          listLimited: nodeLimited,
+          listView: true
+        });
+        const nodeLimitValue = Number(limits[NODE_LIMIT_KEY]);
+        if (nodeLimited && Number.isFinite(nodeLimitValue) && nodeLimitValue > 0) {
+          role.limits[LIST_LIMIT_KEY] = nodeLimitValue;
+        }
+        changed = true;
+      });
+      writeJson(LIST_VIEW_ALIGN_KEY, LIST_VIEW_ALIGN_VERSION);
+      changed = true;
+    }
     if (changed) writeJson(ROLES_KEY, roles);
   }
 
-  const accountFilters = { keyword: '', role: '', status: '', loginStart: '', loginEnd: '' };
+  const accountFilters = { keyword: '', role: '', status: '', loginStart: '', loginEnd: '', createdStart: '', createdEnd: '' };
   const accountSelection = new Set();
   function syncAccountRoleFilter() {
     const select = $('#accountRoleFilter');
     if (!select) return;
     const current = select.value;
-    select.innerHTML = '<option value="">全部角色</option>' + roles.map((role) => `<option value="${escapeHtml(role.role)}">${escapeHtml(role.role)}</option>`).join('');
+    select.innerHTML = '<option value="">全部角色</option>' + roles.filter((role) => roleScope(role) === 'admin').map((role) => `<option value="${escapeHtml(role.role)}">${escapeHtml(role.role)}</option>`).join('');
     if ([...select.options].some((option) => option.value === current)) select.value = current;
     else { select.value = ''; accountFilters.role = ''; }
   }
@@ -3104,11 +3983,19 @@
       const loginDay = String(account.lastLoginAt || '').slice(0, 10);
       if (accountFilters.loginStart && (!loginDay || loginDay < accountFilters.loginStart)) return false;
       if (accountFilters.loginEnd && (!loginDay || loginDay > accountFilters.loginEnd)) return false;
+      const createdDay = String(account.createdAt || '').slice(0, 10);
+      if (accountFilters.createdStart && (!createdDay || createdDay < accountFilters.createdStart)) return false;
+      if (accountFilters.createdEnd && (!createdDay || createdDay > accountFilters.createdEnd)) return false;
       return true;
     });
-    if (tableSortState['account-login'] !== 'default') {
-      const dir = sortDirection('account-login');
-      list.sort((a, b) => dir * String(a.lastLoginAt || '').localeCompare(String(b.lastLoginAt || '')));
+    // 创建时间 / 最近登录两列互斥排序
+    const createdActive = tableSortState['account-created'] !== 'default';
+    const loginActive = tableSortState['account-login'] !== 'default';
+    if (createdActive || loginActive) {
+      const key = loginActive ? 'account-login' : 'account-created';
+      const field = loginActive ? 'lastLoginAt' : 'createdAt';
+      const dir = sortDirection(key);
+      list.sort((a, b) => dir * String(a[field] || '').localeCompare(String(b[field] || '')));
     }
     return list;
   }
@@ -3130,7 +4017,8 @@
         <td>${escapeHtml(account.account)}</td>
         <td>${escapeHtml(account.role)}</td>
         <td><span class="admin-badge ${account.status === '启用' ? 'ok' : 'disabled'}">${escapeHtml(account.status)}</span></td>
-        <td class="td-sub">${fmtDate(account.lastLoginAt)}</td>
+        <td class="td-sub">${fmtDate(account.createdAt)}</td>
+        <td class="td-sub">${account.lastLoginAt ? fmtDate(account.lastLoginAt) : '<span class="td-sub">从未登录</span>'}</td>
         <td><span class="admin-cell-actions">
           <button type="button" class="admin-row-btn" title="编辑" data-account-edit="${index}"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
           <button type="button" class="admin-row-btn" title="${account.builtin ? '默认超级管理员不可停用' : (account.status === '启用' ? '停用' : '启用')}" data-account-toggle="${index}" ${account.builtin ? 'disabled' : ''}><svg viewBox="0 0 24 24">${account.status === '启用' ? '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>' : '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5"/>'}</svg></button>
@@ -3234,6 +4122,8 @@
   $('#accountStatusFilter').addEventListener('change', (event) => { accountFilters.status = event.target.value; renderAccounts(); });
   $('#accountLoginStart').addEventListener('change', (event) => { accountFilters.loginStart = event.target.value; renderAccounts(); });
   $('#accountLoginEnd').addEventListener('change', (event) => { accountFilters.loginEnd = event.target.value; renderAccounts(); });
+  $('#accountCreatedStart').addEventListener('change', (event) => { accountFilters.createdStart = event.target.value; renderAccounts(); });
+  $('#accountCreatedEnd').addEventListener('change', (event) => { accountFilters.createdEnd = event.target.value; renderAccounts(); });
   renderAccounts();
 
   /* ---------- 角色管理：筛选 / 勾选 / 增删改 ---------- */
@@ -3242,24 +4132,56 @@
   let roleStatusFilter = '';
   let roleStart = '';
   let roleEnd = '';
+  let roleUpdatedStart = '';
+  let roleUpdatedEnd = '';
+  let roleScopeTab = 'admin';
 
   const roleStatus = (role) => (role.status === '停用' ? '停用' : '正常');
   const roleCreated = (role) => String(role.createdAt || '').slice(0, 10);
+  const roleUpdated = (role) => String(role.updatedAt || role.createdAt || '').slice(0, 10);
 
   function filteredRoles() {
     const list = roles.filter((role) => {
+      if (roleScope(role) !== roleScopeTab) return false;
       if (roleSearchText && !role.role.toLowerCase().includes(roleSearchText)) return false;
       if (roleStatusFilter && roleStatus(role) !== roleStatusFilter) return false;
       const created = roleCreated(role);
       if (roleStart && (!created || created < roleStart)) return false;
       if (roleEnd && (!created || created > roleEnd)) return false;
+      const updated = roleUpdated(role);
+      if (roleUpdatedStart && (!updated || updated < roleUpdatedStart)) return false;
+      if (roleUpdatedEnd && (!updated || updated > roleUpdatedEnd)) return false;
       return true;
     });
-    if (tableSortState['role-created'] !== 'default') {
-      const dir = sortDirection('role-created');
-      list.sort((a, b) => dir * roleCreated(a).localeCompare(roleCreated(b)));
+    // 创建时间 / 更新时间两列互斥排序
+    const createdActive = tableSortState['role-created'] !== 'default';
+    const updatedActive = tableSortState['role-updated'] !== 'default';
+    if (createdActive || updatedActive) {
+      const key = updatedActive ? 'role-updated' : 'role-created';
+      const valueOf = updatedActive ? roleUpdated : roleCreated;
+      const dir = sortDirection(key);
+      list.sort((a, b) => dir * valueOf(a).localeCompare(valueOf(b)));
     }
     return list;
+  }
+
+  function setRoleScope(scope) {
+    roleScopeTab = scope === 'front' ? 'front' : 'admin';
+    roleSelection.clear();
+    $$('[data-role-scope]').forEach((button) => {
+      const active = button.dataset.roleScope === roleScopeTab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    renderRoles();
+  }
+  function updateRoleScopeCounts() {
+    const adminCount = roles.filter((role) => roleScope(role) === 'admin').length;
+    const frontCount = roles.filter((role) => roleScope(role) === 'front').length;
+    const adminNode = $('#roleAdminCount');
+    const frontNode = $('#roleFrontCount');
+    if (adminNode) adminNode.textContent = String(adminCount);
+    if (frontNode) frontNode.textContent = String(frontCount);
   }
 
   function renderRoles() {
@@ -3268,13 +4190,15 @@
     const visibleNames = list.map((role) => role.role);
     [...roleSelection].forEach((name) => { if (!visibleNames.includes(name)) roleSelection.delete(name); });
     $('#roleEmpty').hidden = list.length > 0;
+    updateRoleScopeCounts();
     tbody.innerHTML = list.map((role) => {
       const disabled = roleStatus(role) === '停用';
       return `<tr>
         <td class="th-check"><input type="checkbox" class="admin-check" data-role-check="${escapeHtml(role.role)}" ${roleSelection.has(role.role) ? 'checked' : ''} aria-label="选择${escapeHtml(role.role)}" /></td>
         <td><strong>${escapeHtml(role.role)}</strong>${role.builtin ? '<span class="admin-form-hint" style="margin-left:6px">默认</span>' : ''}</td>
         <td><span class="admin-badge ${disabled ? 'disabled' : 'ok'}">${escapeHtml(roleStatus(role))}</span></td>
-        <td class="td-sub">${fmtDate(role.createdAt)}</td>
+        <td class="td-sub td-time">${fmtDate(role.createdAt)}</td>
+        <td class="td-sub td-time">${fmtDate(role.updatedAt || role.createdAt)}</td>
         <td class="admin-role-actions">
           <span class="admin-cell-actions">
             <button type="button" class="admin-row-btn" title="编辑" data-role-edit="${escapeHtml(role.role)}"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
@@ -3304,6 +4228,7 @@
         const target = roles.find((item) => item.role === button.dataset.roleToggle);
         if (!target || target.builtin) return;
         target.status = roleStatus(target) === '正常' ? '停用' : '正常';
+        target.updatedAt = new Date().toISOString();
         writeJson(ROLES_KEY, roles);
         syncRoleSelect();
         renderRoles();
@@ -3341,7 +4266,8 @@
   function batchRoleStatus(status) {
     const targets = roles.filter((role) => roleSelection.has(role.role) && !role.builtin && roleStatus(role) !== status);
     if (!targets.length) return toast(`所选角色均已${status}`);
-    targets.forEach((role) => { role.status = status; });
+    const now = new Date().toISOString();
+    targets.forEach((role) => { role.status = status; role.updatedAt = now; });
     writeJson(ROLES_KEY, roles);
     renderRoles();
     toast(`已${status} ${targets.length} 个角色`);
@@ -3368,20 +4294,27 @@
     toast(`已删除 ${deletable.length} 个角色`);
   });
   $('#roleSearchInput').addEventListener('input', (event) => { roleSearchText = event.target.value.trim().toLowerCase(); renderRoles(); });
+  // 角色分类切换：运营角色 / 前台角色
+  $$('[data-role-scope]').forEach((button) => button.addEventListener('click', () => setRoleScope(button.dataset.roleScope)));
   $('#roleStatusSelect').addEventListener('change', (event) => { roleStatusFilter = event.target.value; renderRoles(); });
   $('#roleStart').addEventListener('change', (event) => { roleStart = event.target.value; renderRoles(); });
   $('#roleEnd').addEventListener('change', (event) => { roleEnd = event.target.value; renderRoles(); });
+  $('#roleUpdatedStart').addEventListener('change', (event) => { roleUpdatedStart = event.target.value; renderRoles(); });
+  $('#roleUpdatedEnd').addEventListener('change', (event) => { roleUpdatedEnd = event.target.value; renderRoles(); });
   renderRoles();
 
   /* ---------- 角色弹窗：树形权限配置 ---------- */
   const roleDialogLayer = $('#roleDialogLayer');
   const rolePermTree = $('#rolePermTree');
   let roleEditName = null;
+  let roleDialogScope = 'admin';
   const collapsedNodes = new Set();
   // 权限勾选的唯一数据源：叶子 id 集合。用独立的 Set 而非 DOM checked 作为来源，
   // 否则取消子节点勾选时，父节点在 DOM 中仍为 checked，重绘会把子节点又勾回来（只能勾不能取消）。
   let rolePermSelected = new Set();
   let rolePermLocked = false;
+  // 当前弹窗对应的权限树：运营角色用后台模块树，前台角色用产业图谱 + AI 助手树
+  const activePermTree = () => (roleDialogScope === 'front' ? FRONT_PERM_TREE : PERM_TREE);
 
   function allLeafIds(node) {
     if (!node.children) return [node.id];
@@ -3389,12 +4322,21 @@
   }
   // 「可管理」是「仅查看」的超集：勾选管理自动带上查看，取消查看同步取消管理
   function normalizeRolePerms(selected) {
+    if (roleDialogScope === 'front') {
+      // 前台角色：未开放图谱查看时，图谱细化能力一并失效；AI 助手两个模块独立，不受此约束
+      if (!selected.has('fg-view')) {
+        FRONT_PERM_LEAVES.forEach((id) => { if (!AI_PERM_LEAVES.includes(id)) selected.delete(id); });
+      }
+      return selected;
+    }
     PERM_MODULES.forEach((module) => {
       if (selected.has(`${module.id}-manage`)) selected.add(`${module.id}-view`);
     });
     return selected;
   }
   function renderPermTree() {
+    if (roleDialogScope === 'front') { rolePermTree.innerHTML = ''; return; }
+    const tree = activePermTree();
     const renderNode = (node, depth) => {
       const leaves = allLeafIds(node);
       const checkedCount = leaves.filter((id) => rolePermSelected.has(id)).length;
@@ -3410,7 +4352,7 @@
         ${node.children ? `<div class="admin-role-tree-children" data-perm-children="${node.id}" ${collapsed ? 'hidden' : ''}>${node.children.map((child) => renderNode(child, depth + 1)).join('')}</div>` : ''}
       </div>`;
     };
-    rolePermTree.innerHTML = PERM_TREE.map((node) => renderNode(node, 0)).join('');
+    rolePermTree.innerHTML = tree.map((node) => renderNode(node, 0)).join('');
     $$('[data-partial]', rolePermTree).forEach((box) => { box.indeterminate = true; });
   }
 
@@ -3418,21 +4360,25 @@
     roleEditName = name;
     const editing = name !== null;
     const target = editing ? roles.find((item) => item.role === name) : null;
-    $('#roleDialogTitle').textContent = editing ? '编辑角色' : '创建角色';
+    // 新增角色默认落在当前页签所属分类
+    roleDialogScope = editing ? roleScope(target) : roleScopeTab;
+    $('#roleDialogTitle').textContent = editing ? '编辑角色' : `新增${ROLE_SCOPES[roleDialogScope]}`;
     $('#roleNameInput').value = editing ? target.role : '';
     $('#roleNameInput').disabled = editing;
     $('#roleNameCount').textContent = `${(target?.role || '').length} / 20`;
-    // 超级管理员：权限全选且灰显不可取消，状态字段隐藏（角色不可停用）
-    rolePermLocked = editing && !!target?.builtin;
+    // 仅超级管理员锁定为全权限且不可取消；前台默认角色仍可编辑权限，但不可停用
+    rolePermLocked = editing && !!target?.builtin && roleScope(target) === 'admin';
     rolePermSelected = new Set();
     (editing ? target.perms : []).forEach((id) => {
-      const node = findPermNode(PERM_TREE, id);
+      const node = findPermNode(activePermTree(), id);
       (node ? allLeafIds(node) : [id]).forEach((leaf) => rolePermSelected.add(leaf));
     });
     normalizeRolePerms(rolePermSelected);
-    $('#roleStatusField').hidden = rolePermLocked;
+    $('#roleStatusField').hidden = editing && !!target?.builtin;
     $(`input[name="roleStatus"][value="${editing ? roleStatus(target) : '正常'}"]`).checked = true;
     renderPermTree();
+    // 前台角色：切换到结构化页签式配置，并回填已有配置
+    syncRolePermissionMode(editing ? target : null);
     roleDialogLayer.classList.add('is-open');
     roleDialogLayer.setAttribute('aria-hidden', 'false');
   }
@@ -3460,11 +4406,13 @@
     const box = event.target.closest('[data-perm-check]');
     if (!box) return;
     if (box.hasAttribute('data-locked')) { box.checked = true; return; }
-    const node = findPermNode(PERM_TREE, box.dataset.permCheck) || { id: box.dataset.permCheck };
+    const node = findPermNode(activePermTree(), box.dataset.permCheck) || { id: box.dataset.permCheck };
     const leaves = allLeafIds(node);
     if (box.checked) {
       leaves.forEach((id) => rolePermSelected.add(id));
       PERM_MODULES.forEach((module) => { if (leaves.includes(`${module.id}-manage`)) rolePermSelected.add(`${module.id}-view`); });
+      // 前台角色：勾选「查看产业图谱」后，环节清单与收起展开默认可用的基础能力一并带上
+      if (roleDialogScope === 'front' && leaves.includes('fg-view')) rolePermSelected.add('fg-view');
     } else {
       leaves.forEach((id) => rolePermSelected.delete(id));
       PERM_MODULES.forEach((module) => { if (leaves.includes(`${module.id}-view`)) rolePermSelected.delete(`${module.id}-manage`); });
@@ -3480,33 +4428,418 @@
     return null;
   }
 
+  /* ---------- 前台角色：页签式结构化配置 ---------- */
+  const frontConfigRoot = $('#roleFrontConfig');
+  let frontTab = 'graph';
+  let graphTab = 'display';
+  // 弹窗内的结构化配置暂存（保存时再转成 perms + limits）
+  let frontConfig = readFrontConfig(null);
+
+  function setFrontTab(tab) {
+    frontTab = tab === 'ai' ? 'ai' : 'graph';
+    $$('[data-front-tab]', frontConfigRoot).forEach((btn) => {
+      const active = btn.dataset.frontTab === frontTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $$('[data-front-pane]', frontConfigRoot).forEach((pane) => {
+      pane.classList.toggle('is-active', pane.dataset.frontPane === frontTab);
+    });
+  }
+
+  /* 产业图谱下的二级页签：图谱展示 / 产业分析 / 上链企业清单 */
+  function setGraphTab(tab) {
+    graphTab = ['display', 'analysis', 'companies'].includes(tab) ? tab : 'display';
+    $$('[data-role-graph-tab]', frontConfigRoot).forEach((btn) => {
+      const active = btn.dataset.roleGraphTab === graphTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $$('[data-role-graph-pane]', frontConfigRoot).forEach((pane) => {
+      pane.classList.toggle('is-active', pane.dataset.roleGraphPane === graphTab);
+    });
+  }
+
+  /* 依赖联动：
+   * 数据范围「无限制」→ 查看权限 / 操作权限整行隐藏并按放开处理
+   * 数据范围「有限制」→ 显示查看权限与操作权限，未勾选「开启」时其细分项禁选
+   * 产业分析「不可用」→ 操作权限禁用
+   * AI 使用权限关闭 → AI 功能权限禁选
+   */
+  function setChoiceDisabled(el, disabled) {
+    if (!el) return;
+    el.disabled = disabled;
+    el.closest('.admin-choice')?.classList.toggle('is-disabled', disabled);
+  }
+
+  function toggleChildren(group, visible) {
+    $$(`[data-${group}-children]`, frontConfigRoot).forEach((el) => { el.hidden = !visible; });
+  }
+
+  // 展示形态提示文案：跟随当前选中项
+  function paintModeHint() {
+    const hint = $('[data-mode-hint]', frontConfigRoot);
+    if (!hint) return;
+    hint.textContent = frontConfig.mode === 'collapsed'
+      ? '默认折叠展示，用户不可展开和收起环节'
+      : '默认完整展示，用户可自行展开和收起环节';
+  }
+
+  // 某个清单是否至少勾选了一项操作权限
+  function nodeOpAnySelected(prefix) {
+    const keys = prefix === 'list' ? ['listExport', 'listFilter', 'listDetail'] : ['nodeExport', 'nodeFilter', 'nodeDetail'];
+    return keys.some((key) => !!frontConfig[key]);
+  }
+
+  /* 「可下载」的前置条件：查看范围必须为「允许查看全部」，
+   * 否则下载会绕开条数限制，故灰显并提示运营人员 */
+  const EXPORT_GATE_TIP = '允许查看全部的情况下才能够被勾选';
+
+  function exportAllowed(prefix) {
+    const scopeKey = prefix === 'list' ? 'listScope' : 'nodeScope';
+    const viewKey = prefix === 'list' ? 'listView' : 'nodeView';
+    return !!frontConfig[viewKey] && frontConfig[scopeKey] === 'all';
+  }
+
+  function applyExportGate(prefix) {
+    const label = $(`[data-export-gate="${prefix}"]`, frontConfigRoot);
+    if (!label) return;
+    const input = $('input[data-front-check]', label);
+    const opKey = prefix === 'list' ? 'listOp' : 'nodeOp';
+    const itemKey = prefix === 'list' ? 'listExport' : 'nodeExport';
+    // 操作权限总开关未开时，整组已由上层逻辑禁用，这里只管「全部查看」这一层前置条件
+    const gated = !!frontConfig[opKey] && !exportAllowed(prefix);
+    label.classList.toggle('is-locked', gated);
+    label.dataset.gateTip = gated ? EXPORT_GATE_TIP : '';
+    if (input) {
+      // 不满足前置条件时禁选；已勾选的残留值同步清掉，避免带着无效权限保存
+      input.disabled = gated || !frontConfig[opKey];
+      if (gated && frontConfig[itemKey]) frontConfig[itemKey] = false;
+    }
+  }
+
+  function refreshFrontConfigState() {
+    // ---- 环节企业清单 ----
+    const nodeLimited = frontConfig.nodeData === 'limited';
+    $$('[data-node-limited-row]', frontConfigRoot).forEach((row) => { row.hidden = !nodeLimited; });
+    if (nodeLimited) {
+      const viewOn = !!frontConfig.nodeView;
+      // 查看权限：未勾选「开启」时隐藏下级单选
+      toggleChildren('node-view', viewOn);
+      $$('input[name="nodeScope"]', frontConfigRoot).forEach((el) => setChoiceDisabled(el, !viewOn));
+      const nodeInput = $('#nodeLimitInput');
+      if (nodeInput) {
+        const activeLimit = viewOn && frontConfig.nodeScope === 'limit';
+        nodeInput.disabled = !activeLimit;
+        nodeInput.closest('.admin-choice')?.classList.toggle('is-disabled', !activeLimit);
+      }
+      // 操作权限：未勾选「开启」时隐藏下级操作项
+      const opOn = !!frontConfig.nodeOp;
+      toggleChildren('node-op', opOn);
+      ['nodeExport', 'nodeFilter', 'nodeDetail'].forEach((key) => setChoiceDisabled($(`[data-front-check="${key}"]`, frontConfigRoot), !opOn));
+      // 「可下载」额外受「允许查看全部」前置条件约束
+      applyExportGate('node');
+      // 开启操作权限但一项未选时给出提示态
+      $('[data-node-op-hint]', frontConfigRoot)?.classList.toggle('is-error', opOn && !nodeOpAnySelected('node'));
+    }
+
+    // ---- 上链企业清单 ----
+    const listLimited = frontConfig.listData === 'limited';
+    $$('[data-list-limited-row]', frontConfigRoot).forEach((row) => { row.hidden = !listLimited; });
+    if (listLimited) {
+      const viewOn = !!frontConfig.listView;
+      toggleChildren('list-view', viewOn);
+      $$('input[name="listScope"]', frontConfigRoot).forEach((el) => setChoiceDisabled(el, !viewOn));
+      const listInput = $('#listLimitInput');
+      if (listInput) {
+        const activeLimit = viewOn && frontConfig.listScope === 'limit';
+        listInput.disabled = !activeLimit;
+        listInput.closest('.admin-choice')?.classList.toggle('is-disabled', !activeLimit);
+      }
+      const opOn = !!frontConfig.listOp;
+      toggleChildren('list-op', opOn);
+      ['listExport', 'listFilter', 'listDetail'].forEach((key) => setChoiceDisabled($(`[data-front-check="${key}"]`, frontConfigRoot), !opOn));
+      applyExportGate('list');
+      $('[data-list-op-hint]', frontConfigRoot)?.classList.toggle('is-error', opOn && !nodeOpAnySelected('list'));
+    }
+
+    // ---- 产业分析 ----
+    const analysisOn = frontConfig.analysisUse !== false;
+    setChoiceDisabled($('[data-front-check="analysisOp"]', frontConfigRoot), !analysisOn);
+    $('[data-front-check="analysisOp"]', frontConfigRoot)?.closest('.admin-config-row')?.classList.toggle('is-disabled', !analysisOn);
+
+    // ---- AI 助手：两个模块独立勾选，无上下级联动 ----
+
+    paintModeHint();
+  }
+
+  /* 把 frontConfig 回填到 DOM 控件 */
+  function paintFrontConfig() {
+    if (!frontConfigRoot) return;
+    // 展示形态
+    $$('input[name="rgMode"]', frontConfigRoot).forEach((el) => { el.checked = el.value === frontConfig.mode; });
+    // 环节企业清单
+    $$('input[name="nodeData"]', frontConfigRoot).forEach((el) => { el.checked = el.value === frontConfig.nodeData; });
+    $$('input[name="nodeScope"]', frontConfigRoot).forEach((el) => { el.checked = el.value === frontConfig.nodeScope; });
+    const nodeInput = $('#nodeLimitInput');
+    if (nodeInput) nodeInput.value = String(frontConfig.nodeLimit || FRONT_LIMIT_DEFAULT);
+    // 产业分析
+    $$('input[name="rgAnalysis"]', frontConfigRoot).forEach((el) => {
+      el.checked = el.value === (frontConfig.analysisUse === false ? 'off' : 'on');
+    });
+    // 上链企业清单
+    $$('input[name="listData"]', frontConfigRoot).forEach((el) => { el.checked = el.value === frontConfig.listData; });
+    $$('input[name="listScope"]', frontConfigRoot).forEach((el) => { el.checked = el.value === frontConfig.listScope; });
+    const listInput = $('#listLimitInput');
+    if (listInput) listInput.value = String(frontConfig.listLimit || FRONT_LIMIT_DEFAULT);
+    // 所有 data-front-check 复选框
+    $$('[data-front-check]', frontConfigRoot).forEach((el) => {
+      const key = el.dataset.frontCheck;
+      if (Object.prototype.hasOwnProperty.call(frontConfig, key)) el.checked = !!frontConfig[key];
+    });
+    refreshFrontConfigState();
+  }
+
+  /* 根据角色分类切换权限区域：运营角色用权限树，前台角色用页签式配置 */
+  function syncRolePermissionMode(role) {
+    const isFront = roleDialogScope === 'front';
+    rolePermTree.hidden = isFront;
+    $('.admin-role-perm-label')?.toggleAttribute('hidden', false);
+    if (frontConfigRoot) frontConfigRoot.hidden = !isFront;
+    if (!isFront) return;
+    frontConfig = readFrontConfig(role);
+    setFrontTab('graph');
+    setGraphTab('display');
+    paintFrontConfig();
+  }
+
+  /* 运营角色权限树：前台不用，仅在 roleDialogScope === 'admin' 时渲染 */
+  const rolePermLabel = $('.admin-role-perm-label');
+  if (rolePermLabel) rolePermLabel.hidden = false;
+
+  frontConfigRoot?.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-front-tab]');
+    if (tab) { setFrontTab(tab.dataset.frontTab); return; }
+    const sub = event.target.closest('[data-role-graph-tab]');
+    if (sub) { setGraphTab(sub.dataset.roleGraphTab); return; }
+    // 前置条件未满足的「可下载」：点击时给出提示，并阻止默认勾选
+    const locked = event.target.closest('.admin-choice.is-locked');
+    if (locked) {
+      event.preventDefault();
+      const tip = locked.dataset.gateTip;
+      if (tip) showGateTip(locked, tip);
+    }
+  });
+
+  /* 悬浮 / 点击前置条件未满足的选项时，就地显示提示气泡 */
+  let gateTipTimer = null;
+  function showGateTip(anchor, text) {
+    let tip = $('#adminGateTip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'adminGateTip';
+      tip.className = 'admin-gate-tip';
+      document.body.appendChild(tip);
+    }
+    tip.textContent = text;
+    const box = anchor.getBoundingClientRect();
+    tip.style.left = `${Math.round(box.left)}px`;
+    tip.style.top = `${Math.round(box.bottom + 6)}px`;
+    tip.classList.add('is-visible');
+    clearTimeout(gateTipTimer);
+    gateTipTimer = setTimeout(() => tip.classList.remove('is-visible'), 2200);
+  }
+
+  frontConfigRoot?.addEventListener('mouseover', (event) => {
+    const locked = event.target.closest('.admin-choice.is-locked');
+    if (locked && locked.dataset.gateTip) showGateTip(locked, locked.dataset.gateTip);
+  });
+
+  frontConfigRoot?.addEventListener('change', (event) => {
+    const target = event.target;
+    // 展示形态
+    if (target.name === 'rgMode') {
+      frontConfig.mode = target.value === 'collapsed' ? 'collapsed' : 'full';
+      paintFrontConfig();
+      return;
+    }
+    // 产业分析使用权限
+    if (target.name === 'rgAnalysis') {
+      frontConfig.analysisUse = target.value !== 'off';
+      if (!frontConfig.analysisUse) frontConfig.analysisOp = false;
+      paintFrontConfig();
+      return;
+    }
+    // 环节企业清单：数据范围
+    if (target.name === 'nodeData') {
+      const previous = frontConfig.nodeData;
+      frontConfig.nodeData = target.value === 'limited' ? 'limited' : 'unlimited';
+      if (frontConfig.nodeData === 'unlimited') {
+        // 无限制：把查看 / 操作都视为放开，切回有限制时再回到受限默认态
+        frontConfig.nodeView = true;
+        frontConfig.nodeScope = 'all';
+        frontConfig.nodeOp = true;
+        frontConfig.nodeExport = true;
+        frontConfig.nodeFilter = true;
+        frontConfig.nodeDetail = true;
+      } else if (previous === 'unlimited') {
+        // 由无限制切回有限制：重置为默认受限态——开启查看权限、仅可查看 3 条、未开操作权限
+        frontConfig.nodeView = true;
+        frontConfig.nodeScope = 'limit';
+        frontConfig.nodeLimit = FRONT_LIMIT_DEFAULT;
+        frontConfig.nodeOp = false;
+        frontConfig.nodeExport = false;
+        frontConfig.nodeFilter = false;
+        frontConfig.nodeDetail = false;
+      }
+      paintFrontConfig();
+      return;
+    }
+    // 环节企业清单：查看范围
+    if (target.name === 'nodeScope') {
+      frontConfig.nodeScope = target.value === 'limit' ? 'limit' : 'all';
+      // 切到「仅可查看 N 条」时「可下载」不再可用，残留勾选一并清掉
+      if (!exportAllowed('node')) frontConfig.nodeExport = false;
+      paintFrontConfig();
+      return;
+    }
+    // 上链企业清单：数据范围
+    if (target.name === 'listData') {
+      const previous = frontConfig.listData;
+      frontConfig.listData = target.value === 'limited' ? 'limited' : 'unlimited';
+      if (frontConfig.listData === 'unlimited') {
+        frontConfig.listView = true;
+        frontConfig.listScope = 'all';
+        frontConfig.listOp = true;
+        frontConfig.listExport = true;
+        frontConfig.listFilter = true;
+        frontConfig.listDetail = true;
+      } else if (previous === 'unlimited') {
+        frontConfig.listView = true;
+        frontConfig.listScope = 'limit';
+        frontConfig.listLimit = FRONT_LIMIT_DEFAULT;
+        frontConfig.listOp = false;
+        frontConfig.listExport = false;
+        frontConfig.listFilter = false;
+        frontConfig.listDetail = false;
+      }
+      paintFrontConfig();
+      return;
+    }
+    // 上链企业清单：查看范围
+    if (target.name === 'listScope') {
+      frontConfig.listScope = target.value === 'limit' ? 'limit' : 'all';
+      if (!exportAllowed('list')) frontConfig.listExport = false;
+      paintFrontConfig();
+      return;
+    }
+    // data-front-check 复选框
+    const key = target.dataset.frontCheck;
+    if (!key || !Object.prototype.hasOwnProperty.call(frontConfig, key)) return;
+    frontConfig[key] = target.checked;
+    const OP_OF = {
+      nodeOp: ['nodeExport', 'nodeFilter', 'nodeDetail'],
+      listOp: ['listExport', 'listFilter', 'listDetail']
+    };
+    const ITEM_OF = {
+      nodeExport: 'nodeOp', nodeFilter: 'nodeOp', nodeDetail: 'nodeOp',
+      listExport: 'listOp', listFilter: 'listOp', listDetail: 'listOp'
+    };
+    if (OP_OF[key]) {
+      // 上下级关系：开启总开关时默认全选（至少保留一项），关闭时下级一并清空
+      // 「可下载」有前置条件：仅当查看范围为「允许查看全部」时才随之勾选
+      const prefix = key === 'listOp' ? 'list' : 'node';
+      OP_OF[key].forEach((item) => {
+        if (target.checked && item === `${prefix}Export` && !exportAllowed(prefix)) {
+          frontConfig[item] = false;
+          return;
+        }
+        frontConfig[item] = target.checked;
+      });
+    } else if (ITEM_OF[key] && !target.checked) {
+      // 下级操作项被逐个取消：全部取消时把总开关一起关掉，保证「开启就必须至少选一项」
+      const siblings = OP_OF[ITEM_OF[key]];
+      if (!siblings.some((item) => frontConfig[item])) frontConfig[ITEM_OF[key]] = false;
+    }
+    if (key === 'nodeView' && target.checked && !frontConfig.nodeScope) frontConfig.nodeScope = 'limit';
+    if (key === 'listView' && target.checked && !frontConfig.listScope) frontConfig.listScope = 'limit';
+    // 取消「开启查看权限」后「可下载」失去前置条件，残留勾选清掉
+    if (!exportAllowed('node')) frontConfig.nodeExport = false;
+    if (!exportAllowed('list')) frontConfig.listExport = false;
+    paintFrontConfig();
+  });
+
+  frontConfigRoot?.addEventListener('input', (event) => {
+    const id = event.target.id;
+    if (id === 'nodeLimitInput') {
+      frontConfig.nodeLimit = Math.max(1, Math.min(999, Math.floor(Number(event.target.value) || FRONT_LIMIT_DEFAULT)));
+      return;
+    }
+    if (id === 'listLimitInput') {
+      frontConfig.listLimit = Math.max(1, Math.min(999, Math.floor(Number(event.target.value) || FRONT_LIMIT_DEFAULT)));
+    }
+  });
+
   $('#roleDialogSave').addEventListener('click', () => {
     const name = $('#roleNameInput').value.trim();
     const editing = roleEditName !== null;
     if (!name) return toast('请输入角色名称');
     if (!editing && roles.some((item) => item.role === name)) return toast('角色名称已存在');
-    const selectedIds = normalizeRolePerms(new Set(rolePermSelected));
+    const isFront = roleDialogScope === 'front';
     const target = editing ? roles.find((item) => item.role === roleEditName) : null;
-    if (target?.builtin) selectedIds.add(...PERM_LEAVES); // 超级管理员始终全权限
     const status = ($('input[name="roleStatus"]:checked') || {}).value || '正常';
+    // 运营角色：走权限树勾选结果；前台角色：走结构化配置
+    let selectedIds;
+    let frontLimits = null;
+    if (isFront) {
+      // 上下级校验：开启操作权限则必须至少勾选一项具体操作
+      const opChecks = [
+        ['nodeOp', 'node', '环节企业清单'],
+        ['listOp', 'list', '上链企业清单']
+      ];
+      for (const [flagKey, prefix, label] of opChecks) {
+        if (!frontConfig[flagKey]) continue;
+        if (!nodeOpAnySelected(prefix)) {
+          // 跳到对应的子页签，让用户直接看到需要补选的位置
+          setFrontTab('graph');
+          setGraphTab(prefix === 'list' ? 'companies' : 'display');
+          toast(`「${label}」已开启操作权限，请至少勾选一项具体操作`);
+          return;
+        }
+      }
+      const computed = writeFrontConfig(frontConfig);
+      selectedIds = new Set(computed.perms);
+      frontLimits = computed.limits;
+    } else {
+      selectedIds = normalizeRolePerms(new Set(rolePermSelected));
+      // 超级管理员始终全权限
+      if (target?.builtin) PERM_LEAVES.forEach((leaf) => selectedIds.add(leaf));
+    }
     if (editing) {
-      target.perms = [...selectedIds];
+      target.perms = [...selectedIds].filter((id) => (isFront ? FRONT_PERM_LEAVES.includes(id) : PERM_LEAVES.includes(id)));
       target.status = status;
+      target.updatedAt = new Date().toISOString();
+      if (isFront) target.limits = Object.assign({}, target.limits, frontLimits);
       toast(`角色「${name}」已更新`);
     } else {
-      roles.push({ role: name, perms: [...selectedIds], status, createdAt: new Date().toISOString() });
+      const now = new Date().toISOString();
+      const role = { role: name, scope: roleDialogScope, perms: [...selectedIds], status, createdAt: now, updatedAt: now };
+      if (isFront) role.limits = frontLimits;
+      roles.push(role);
       toast(`角色「${name}」已创建`);
     }
     writeJson(ROLES_KEY, roles);
     syncRoleSelect();
     closeRoleDialog();
+    setRoleScope(roleDialogScope);
     renderRoles();
   });
 
   const roleSelect = $('#accountRoleSelect');
   function syncRoleSelect() {
     const current = roleSelect.value;
-    roleSelect.innerHTML = '<option value="">请选择角色</option>' + roles.filter((role) => roleStatus(role) === '正常').map((role) => `<option value="${escapeHtml(role.role)}">${escapeHtml(role.role)}</option>`).join('');
+    // 管理员账号只挂运营角色，前台角色不进入此下拉
+    roleSelect.innerHTML = '<option value="">请选择角色</option>' + roles.filter((role) => roleScope(role) === 'admin' && roleStatus(role) === '正常').map((role) => `<option value="${escapeHtml(role.role)}">${escapeHtml(role.role)}</option>`).join('');
     if ([...roleSelect.options].some((option) => option.value === current)) roleSelect.value = current;
     syncAccountRoleFilter();
   }
@@ -3578,7 +4911,7 @@
       return;
     }
     if (!password) return toast('请输入初始密码');
-    adminAccounts.push({ name, phone, account, role: roleSelect.value, status, lastLoginAt: null });
+    adminAccounts.push({ name, phone, account, role: roleSelect.value, status, createdAt: new Date().toISOString(), lastLoginAt: null });
     writeJson(ACCOUNTS_KEY, adminAccounts);
     closeAccountDialog();
     renderAccounts();
@@ -3623,8 +4956,11 @@
   const tableSortRenderers = {
     'price-updated': () => renderPriceTable(),
     'user-reg': () => renderUsers(),
+    'user-login': () => renderUsers(),
+    'account-created': () => renderAccounts(),
     'account-login': () => renderAccounts(),
     'role-created': () => renderRoles(),
+    'role-updated': () => renderRoles(),
     'order-time': () => renderOrders()
   };
   document.addEventListener('click', (event) => {
@@ -3633,6 +4969,13 @@
     const key = button.dataset.tableSort;
     if (!(key in tableSortState)) return;
     tableSortState[key] = tableSortCycle[tableSortState[key]] || 'default';
+    // 同表格内的时间列互斥，避免两列排序规则叠加导致结果不可预期
+    const group = tableSortGroups[key];
+    if (group && tableSortState[key] !== 'default') {
+      Object.keys(tableSortGroups).forEach((other) => {
+        if (other !== key && tableSortGroups[other] === group) tableSortState[other] = 'default';
+      });
+    }
     updateTableSortButtons();
     if (tableSortRenderers[key]) tableSortRenderers[key]();
   });
@@ -3641,7 +4984,11 @@
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     // 服务相关子弹窗优先级最高，逐层关闭
-    if ($('#serviceCancelLayer').classList.contains('is-open')) closeServiceCancelDialog();
+    if (trialEndLayer.classList.contains('is-open')) closeTrialEndDialog();
+    else if (trialOpenLayer.classList.contains('is-open')) closeTrialOpenDialog();
+    else if (trialDetailLayer.classList.contains('is-open')) closeTrialDetailDialog();
+    else if (trialLayer.classList.contains('is-open')) closeTrialDialog();
+    else if ($('#serviceCancelLayer').classList.contains('is-open')) closeServiceCancelDialog();
     else if ($('#serviceBatchOpenLayer').classList.contains('is-open')) closeServiceBatchOpen();
     else if ($('#serviceOpenDialogLayer').classList.contains('is-open')) closeServiceOpenDialog();
     else if (groupChainsLayer.classList.contains('is-open')) cancelGroupChainsDialog();

@@ -293,6 +293,19 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
+  /* 角色权限：AI 助手能力按角色配置开放，未开放时引导开通正式服务
+   * fa-chain 智能上链（含生成图谱 / 导出 / 历史任务，作为一个模块整体授权） */
+  function requireFrontPerm(perm, actionLabel) {
+    const perms = window.WuduFrontPerms;
+    if (!perms || perms.has(perm)) return true;
+    if (window.WuduAuth?.openUpgrade) {
+      window.WuduAuth.openUpgrade(`${actionLabel}需开通正式服务后使用。`);
+    } else {
+      toast(`${actionLabel}需开通正式服务后使用`);
+    }
+    return false;
+  }
+
   function showStage(stage) {
     state.stage = stage;
     $$('[data-ac-stage]').forEach((panel) => panel.classList.toggle('active', panel.dataset.acStage === stage));
@@ -942,6 +955,7 @@
   function openTask(id) {
     const task = state.tasks.find((item) => item.id === id);
     if (!task) return;
+    if (!requireFrontPerm('fa-chain', '查看历史任务')) return;
     if (!task.snapshot) {
       if (task.status !== '已完成') { toast('该任务正在处理中，请稍候'); return; }
       task.snapshot = {
@@ -1581,6 +1595,7 @@
   }
 
   function exportNodes() {
+    if (!requireFrontPerm('fa-chain', 'AI 图谱导出')) return;
     if (!state.nodes.length) { toast('暂无可导出的节点'); return; }
     if (!window.WuduXlsx?.download) { toast('导出组件未加载'); return; }
     const now = new Date();
@@ -2663,6 +2678,7 @@
   }
 
   function exportChainCompanies() {
+    if (!requireFrontPerm('fa-chain', 'AI 清单导出')) return;
     const visible = state.chainVisible.length ? state.chainVisible : state.chainCompanies;
     if (!visible.length) return;
     const chain = state.chain || (state.nodes[0] && state.nodes[0].l1) || '产业链';
@@ -2982,6 +2998,7 @@
     $('#acTaskNodeExpand')?.addEventListener('click', () => openTaskTree(state.tasks.find((item) => item.id === state.activeTaskId)));
     $('#acMapExport')?.addEventListener('click', exportNodes);
     $('#acGenerateGraph').addEventListener('click', () => {
+      if (!requireFrontPerm('fa-chain', 'AI 生成产业图谱')) return;
       runLoading('graph', () => {
         state.graphVersion += 1;
         state.nodes = makeNodes(state.chain);

@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Cpath d='M8 16 16 7l8 9-8 9-8-9Z' fill='none' stroke='%2353b9ff' stroke-width='2'/%3E%3Cpath d='M16 11v10' stroke='%2326d5c3' stroke-width='2'/%3E%3C/svg%3E" />
     <title>五度易链 | 产业上链 Agent</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=202612021445" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=202612091810" />
     <link rel="stylesheet" href="assets/css/company-detail.css?v=202610271141" />
     <link rel="stylesheet" href="assets/css/auth.css?v=202611260945" />
     <link rel="stylesheet" href="assets/css/prd-drawer.css?v=202611301115" />
@@ -971,6 +971,77 @@
               </div>
             </div>
           </section>
+
+          <section class="view-panel trial-apply-view" id="trialApplyView" data-panel="trial-apply" aria-label="申请试用">
+            <div class="trial-apply-wrap">
+              <div class="trial-apply-card">
+                <div class="trial-apply-art" aria-hidden="true">
+                  <svg viewBox="0 0 520 460" role="presentation">
+                    <defs>
+                      <linearGradient id="trialCubeA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dce8ff"/><stop offset="1" stop-color="#8fb2ff"/></linearGradient>
+                      <linearGradient id="trialCubeB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b8cff"/><stop offset="1" stop-color="#3b5bd6"/></linearGradient>
+                      <linearGradient id="trialCubeC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0f5ff"/><stop offset="1" stop-color="#c3d5ff"/></linearGradient>
+                      <radialGradient id="trialGlow"><stop offset="0" stop-color="#e8efff"/><stop offset="1" stop-color="#f7faff" stop-opacity="0"/></radialGradient>
+                    </defs>
+                    <circle cx="260" cy="230" r="210" fill="url(#trialGlow)"/>
+                    <g opacity=".95">
+                      <path d="M120 128l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeA)"/><path d="M164 102l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeB)"/><path d="M208 128l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeC)"/>
+                      <path d="M90 220l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeC)"/><path d="M134 246l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeB)"/><path d="M178 220l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeA)"/>
+                      <path d="M160 312l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeB)"/><path d="M204 338l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeA)"/>
+                      <path d="M248 172l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeB)"/><path d="M292 198l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeC)"/>
+                      <path d="M218 264l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeA)"/><path d="M262 290l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeB)"/>
+                      <path d="M286 352l44-26 44 26v52l-44 26-44-26z" fill="url(#trialCubeC)"/>
+                    </g>
+                    <g fill="#a8bff5" opacity=".55"><circle cx="76" cy="118" r="3"/><circle cx="444" cy="96" r="4"/><circle cx="410" cy="410" r="3"/><circle cx="118" cy="388" r="3"/><circle cx="340" cy="62" r="2.5"/></g>
+                  </svg>
+                </div>
+                <div class="trial-apply-content">
+                  <span class="trial-apply-kicker">FREE TRIAL · 免费试用</span>
+                  <h1>欢迎您申请试用我们的产品！</h1>
+                  <p class="trial-apply-sub">请填写下面的信息以完成申请</p>
+                  <form class="trial-apply-form" id="trialApplyForm" novalidate>
+                    <div class="trial-apply-row">
+                      <label><span>您的姓名<em>*</em></span><input type="text" id="trialApplyName" maxlength="20" placeholder="请输入您的姓名" autocomplete="name" /></label>
+                      <label><span>联系电话<em>*</em></span><input type="tel" id="trialApplyPhone" maxlength="11" placeholder="请输入您的电话" autocomplete="tel" /></label>
+                    </div>
+                    <div class="trial-apply-row">
+                      <label><span>公司名称<em>*</em></span><input type="text" id="trialApplyCompany" maxlength="40" placeholder="请输入公司名称" autocomplete="organization" /></label>
+                      <label><span>所属行业<em>*</em></span><input type="text" id="trialApplyIndustry" maxlength="30" placeholder="请输入公司行业" /></label>
+                    </div>
+                    <div class="trial-apply-field">
+                      <span>试用产业链<em>*</em></span>
+                      <div class="trial-chain-select" id="trialChainSelect">
+                        <button type="button" class="trial-chain-trigger" id="trialChainTrigger" aria-expanded="false">
+                          <span class="trial-chain-placeholder" id="trialChainPlaceholder">请选择要开通试用的产业链（最多 3 条）</span>
+                          <span class="trial-chain-selected" id="trialChainSelected"></span>
+                          <svg class="trial-chain-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                          <div class="trial-chain-panel" id="trialChainPanel" hidden>
+                            <div class="trial-chain-panel-head"><span>选择产业链</span><span id="trialChainQuota" class="trial-chain-quota">还可选择 3 条</span></div>
+                            <div class="trial-chain-search">
+                              <input type="text" id="trialChainSearch" placeholder="搜索产业链关键词" autocomplete="off" />
+                              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/></svg>
+                            </div>
+                            <div class="trial-chain-cascade">
+                              <div class="trial-chain-cats" id="trialChainCats"></div>
+                              <div class="trial-chain-items" id="trialChainGroups"></div>
+                            </div>
+                          </div>
+                      </div>
+                      <p class="trial-chain-hint" id="trialChainHint">单个账号最多开通 3 条产业链试用，已开通或申请中的产业链不可重复选择。</p>
+                    </div>
+                    <label>应用场景<textarea id="trialApplyScene" rows="5" maxlength="300" placeholder="请输入您的应用场景"></textarea></label>
+                    <p class="trial-apply-error" id="trialApplyError" hidden></p>
+                    <button type="submit" class="trial-apply-submit">提交申请</button>
+                  </form>
+                  <div class="trial-apply-contact">
+                    <p>如果您有任何疑问或需要进一步咨询，请随时联系我们。</p>
+                    <p>免费咨询热线：<a href="tel:4106899258">410-6899258</a><i></i><a href="tel:01068321050">010-68321050</a></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>
@@ -1157,15 +1228,16 @@
     <script src="assets/js/data/industry-category-data.js?v=202611041710"></script>
     <script src="assets/js/data/china-map-data.js?v=202609141500"></script>
     <script src="assets/js/core/coze-chat.js?v=202610301005"></script>
+    <script src="assets/js/core/front-perms.js?v=202612091825"></script>
     <script src="assets/js/core/xlsx-export.js?v=202611271005"></script>
-    <script src="assets/js/core/app.js?v=202612021425"></script>
+    <script src="assets/js/core/app.js?v=202612091825"></script>
     <script src="assets/js/core/graph-minimap.js?v=202612021455"></script>
-    <script src="assets/js/core/company-detail.js?v=202611101130"></script>
+    <script src="assets/js/core/company-detail.js?v=202612091600"></script>
     <script src="assets/js/core/agreements.js?v=202611261225"></script>
-    <script src="assets/js/core/auth.js?v=202612021075"></script>
+    <script src="assets/js/core/auth.js?v=202612081730"></script>
     <script src="assets/js/core/user-center.js?v=202611261645"></script>
     <script src="docs/prd-content.js?v=202611301145"></script>
     <script src="assets/js/core/prd-drawer.js?v=202612040935"></script>
-    <script src="assets/js/core/ai-chain.js?v=202612091435"></script>
+    <script src="assets/js/core/ai-chain.js?v=202612091600"></script>
   </body>
 </html>

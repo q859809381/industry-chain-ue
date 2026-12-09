@@ -118,7 +118,7 @@
       '.auth-agreement-body h4{margin:18px 0 4px;color:#1d3a52;font-size:13.5px;}',
       '.auth-agreement-body p{margin:0 0 8px;color:#52697e;font-size:12.5px;line-height:1.9;}',
       '.auth-agreement-body .uc-agreement-meta{margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #eef2f6;color:#98a8b8;font-size:12px;text-align:center;}',
-      '.side-widget{position:fixed;right:18px;top:62%;transform:translateY(-50%);z-index:1240;display:flex;flex-direction:column;align-items:center;width:66px;padding:8px 0 4px;border:1px solid #e7edf2;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(16,34,51,.14);pointer-events:auto;}',
+      '.side-widget{position:fixed;right:18px;top:62%;transform:translateY(-50%);z-index:1240;display:flex;flex-direction:column;align-items:center;width:66px;padding:0 0 4px;border:1px solid #e7edf2;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(16,34,51,.14);pointer-events:auto;overflow:hidden;}',
       '.side-widget-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:10px 0;border:0;background:none;color:#42586b;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;transition:color .2s ease;}',
       '.side-widget-item svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}',
       '.side-widget-item:hover{color:#1e6f9f;}',
@@ -131,6 +131,10 @@
       '.side-widget-bubble strong{display:block;color:#1d6fae;font-size:14px;line-height:1.4;letter-spacing:.3px;}',
       '.side-widget-backtop{display:none;}',
       '.side-widget-backtop.is-visible{display:flex;}',
+      '.side-widget-trial{gap:5px;padding:13px 0 12px;border-radius:0;background:linear-gradient(135deg,#2b8cf0,#1668d8);color:#fff;}',
+      '.side-widget-trial svg{width:21px;height:21px;stroke:#fff;}',
+      '.side-widget-trial:hover{color:#fff;background:linear-gradient(135deg,#45a0ff,#1d78ea);}',
+      '.side-widget-trial + .side-widget-item{border-top:1px solid #eef3f7;}',
       '</style>',
       '<div class="pay-dialog-layer" id="payDialogLayer" aria-hidden="true">',
       '<div class="pay-dialog" role="dialog" aria-modal="true" aria-labelledby="payDialogTitle">',
@@ -155,6 +159,7 @@
       '</div>',
       '</div></div>',
       '<div class="side-widget" id="sideWidget" aria-label="咨询工具栏">',
+      '<button type="button" class="side-widget-item side-widget-trial" id="freeTrialButton" title="免费试用"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M12 8H7.5a2.5 2.5 0 1 1 2.5-4c1 1.2 2 4 2 4Z"/><path d="M12 8h4.5a2.5 2.5 0 1 0-2.5-4c-1 1.2-2 4-2 4Z"/></svg><span>免费试用</span></button>',
       '<a class="side-widget-item" href="tel:010-68321050"><span class="side-widget-bubble" aria-hidden="true"><span class="side-widget-bubble-icon"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span><small>咨询请拨打电话</small><strong>010-68321050</strong></span></span><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>电话咨询</span></a>',
       '<a class="side-widget-item" href="' + ONLINE_CONSULT_URL + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8 10h8M8 13.5h5"/></svg><span>在线咨询</span></a>',
       '<button type="button" class="side-widget-item side-widget-backtop" id="backTopButton" aria-label="返回顶部" title="返回顶部"><svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><span>返回顶部</span></button>',
@@ -232,6 +237,266 @@
     // 这样企业清单抽屉打开时，浮窗可真正压到抽屉遮罩（z-index:30）下一层
     const sideWidget = document.getElementById('sideWidget');
     if (sideWidget) document.body.appendChild(sideWidget);
+
+    /* ---------- 免费试用：登录校验 → 申请试用页 ---------- */
+    const TRIAL_CHAIN_LIMIT = 3; // 单个账号最多开通的试用产业链数量
+    const trialChainGroups = document.getElementById('trialChainGroups');
+    const trialChainCats = document.getElementById('trialChainCats');
+    const trialChainTrigger = document.getElementById('trialChainTrigger');
+    const trialChainPanel = document.getElementById('trialChainPanel');
+    const trialChainPlaceholder = document.getElementById('trialChainPlaceholder');
+    const trialChainSelected = document.getElementById('trialChainSelected');
+    const trialChainQuota = document.getElementById('trialChainQuota');
+    const trialChainSearch = document.getElementById('trialChainSearch');
+    let selectedTrialChains = new Set();
+    let activeTrialCat = ''; // 空字符串表示「全部分类」
+
+    function escapeTrialHtml(value) {
+      return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // 账号已占用的产业链：已开通服务 + 待处理/已通过的申请（忽略的申请不占名额）
+    function occupiedTrialChains(phone) {
+      const record = readUsers()[phone] || {};
+      const names = new Set();
+      (Array.isArray(record.trialServices) ? record.trialServices : []).forEach((s) => { if (s && s.name) names.add(s.name); });
+      (Array.isArray(record.trialApplications) ? record.trialApplications : []).forEach((a) => {
+        if (a && a.name && a.status !== 'rejected') names.add(a.name);
+      });
+      return names;
+    }
+    // 产业链目录与后台 serviceCatalog() 对齐：三大产业体系 18 条 + 产业大类 135 条细分（同名合并）
+    function trialChainCatalog() {
+      const map = new Map();
+      (typeof nationalIndustryCatalog !== 'undefined' && Array.isArray(nationalIndustryCatalog))
+        ? nationalIndustryCatalog.forEach((entry) => {
+          if (!entry || !entry.name) return;
+          const key = `system:${entry.type}`;
+          if (!map.has(key)) map.set(key, { label: entry.type, group: 'system', names: [] });
+          if (!map.get(key).names.includes(entry.name)) map.get(key).names.push(entry.name);
+        })
+        : null;
+      (typeof industryCategoryGroups !== 'undefined' && Array.isArray(industryCategoryGroups))
+        ? industryCategoryGroups.forEach((group) => {
+          if (!group || !group.name) return;
+          const key = `category:${group.name}`;
+          if (!map.has(key)) map.set(key, { label: group.name, group: 'category', names: [] });
+          (Array.isArray(group.chains) ? group.chains : []).forEach((name) => {
+            if (!map.get(key).names.includes(name)) map.get(key).names.push(name);
+          });
+        })
+        : null;
+      return map;
+    }
+    function renderTrialChainCats() {
+      if (!trialChainCats) return;
+      const catalog = trialChainCatalog();
+      const keys = [...catalog.keys()];
+      if (activeTrialCat && !keys.includes(activeTrialCat)) activeTrialCat = '';
+      const catHtml = (key, label) => `
+        <button type="button" class="trial-chain-cat${activeTrialCat === key ? ' is-active' : ''}" data-trial-cat="${escapeTrialHtml(key)}">
+          <span>${escapeTrialHtml(label)}</span><svg class="trial-chain-cat-arrow" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>
+        </button>`;
+      const system = [...catalog.entries()].filter(([, v]) => v.group === 'system');
+      const category = [...catalog.entries()].filter(([, v]) => v.group === 'category');
+      trialChainCats.innerHTML = catHtml('', '全部分类')
+        + (system.length ? `<div class="trial-chain-cat-group">三大产业体系</div>${system.map(([k, v]) => catHtml(k, v.label)).join('')}` : '')
+        + (category.length ? `<div class="trial-chain-cat-group">产业大类</div>${category.map(([k, v]) => catHtml(k, v.label)).join('')}` : '');
+    }
+    function renderTrialChainOptions() {
+      if (!trialChainGroups) return;
+      const phone = (getUser() || {}).phone || '';
+      const occupied = occupiedTrialChains(phone);
+      selectedTrialChains.forEach((name) => { if (occupied.has(name)) selectedTrialChains.delete(name); });
+      const remaining = Math.max(0, TRIAL_CHAIN_LIMIT - occupied.size);
+      const catalog = trialChainCatalog();
+      const keyword = (trialChainSearch?.value || '').trim().toLowerCase();
+      const cascade = trialChainGroups.parentElement;
+      if (cascade) cascade.classList.toggle('is-searching', !!keyword);
+      let groups;
+      if (keyword) {
+        // 搜索模式：跨所有分类按关键词过滤，同名去重
+        const seen = new Set();
+        const matches = [];
+        catalog.forEach((entry) => entry.names.forEach((name) => {
+          if (name.toLowerCase().includes(keyword) && !seen.has(name)) { seen.add(name); matches.push(name); }
+        }));
+        groups = [[ '', matches ]];
+      } else if (activeTrialCat) {
+        const entry = catalog.get(activeTrialCat);
+        groups = entry ? [[activeTrialCat, entry.names]] : [];
+      } else {
+        groups = [...catalog.entries()].map(([key, entry]) => [key, entry.names]);
+      }
+      const total = groups.reduce((n, [, names]) => n + names.length, 0);
+      if (!total) {
+        trialChainGroups.innerHTML = '<p class="trial-chain-empty">未找到匹配的产业链</p>';
+        updateTrialChainSelection();
+        return;
+      }
+      trialChainGroups.innerHTML = groups.map(([key, names]) => {
+        const entry = catalog.get(key);
+        const showTitle = !keyword && (!activeTrialCat || !entry);
+        return `
+        <div class="trial-chain-group">
+          ${showTitle ? `<div class="trial-chain-group-title">${escapeTrialHtml(entry ? entry.label : '搜索结果')}</div>` : ''}
+          ${keyword ? `<div class="trial-chain-group-title">搜索结果 · ${names.length} 条</div>` : ''}
+          <div class="trial-chain-group-items">
+            ${names.map((name) => {
+              const disabled = occupied.has(name) || (!selectedTrialChains.has(name) && selectedTrialChains.size >= remaining);
+              const flag = occupied.has(name) ? '<span class="trial-chain-flag">已开通/申请中</span>' : '';
+              return `<label class="trial-chain-option${disabled ? ' is-disabled' : ''}"><input type="checkbox" value="${escapeTrialHtml(name)}" ${selectedTrialChains.has(name) ? 'checked' : ''} ${disabled ? 'disabled' : ''} /><span class="trial-chain-box"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7"/></svg></span><span class="trial-chain-name">${escapeTrialHtml(name)}</span>${flag}</label>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+      updateTrialChainSelection();
+    }
+    function updateTrialChainSelection() {
+      const selected = [...selectedTrialChains];
+      const phone = (getUser() || {}).phone || '';
+      const remaining = Math.max(0, TRIAL_CHAIN_LIMIT - occupiedTrialChains(phone).size);
+      if (trialChainPlaceholder) trialChainPlaceholder.hidden = selected.length > 0;
+      if (trialChainTrigger) trialChainTrigger.classList.toggle('has-value', selected.length > 0);
+      if (trialChainSelected) {
+        trialChainSelected.innerHTML = selected.map((name) => `<span class="trial-chain-chip">${escapeTrialHtml(name)}<button type="button" data-remove-chain="${escapeTrialHtml(name)}" aria-label="移除 ${escapeTrialHtml(name)}">×</button></span>`).join('');
+      }
+      if (trialChainQuota) {
+        trialChainQuota.textContent = `还可选择 ${Math.max(0, remaining - selected.length)} 条`;
+        trialChainQuota.classList.toggle('is-full', selected.length >= remaining);
+      }
+      // 同步禁用态：选满后其余选项不可勾选
+      if (trialChainGroups) {
+        trialChainGroups.querySelectorAll('.trial-chain-option').forEach((option) => {
+          const input = option.querySelector('input');
+          if (!input || input.disabled && input.checked) return;
+          const occupied = !!option.querySelector('.trial-chain-flag');
+          const isFull = !input.checked && selected.length >= remaining;
+          input.disabled = occupied || isFull;
+          option.classList.toggle('is-disabled', input.disabled);
+        });
+      }
+    }
+    function resetTrialChainForm() {
+      selectedTrialChains = new Set();
+      activeTrialCat = '';
+      if (trialChainSearch) trialChainSearch.value = '';
+      if (trialChainTrigger) trialChainTrigger.classList.remove('is-open');
+      if (trialChainPanel) trialChainPanel.hidden = true;
+      renderTrialChainCats();
+      renderTrialChainOptions();
+    }
+    function openTrialApply() {
+      const user = getUser();
+      const phoneInput = document.getElementById('trialApplyPhone');
+      if (user && phoneInput && !phoneInput.value) phoneInput.value = user.phone || '';
+      resetTrialChainForm();
+      if (typeof window.WuduSetView === 'function') window.WuduSetView('trial-apply');
+      else notify('申请试用页面暂不可用，请刷新后重试');
+    }
+    document.getElementById('freeTrialButton')?.addEventListener('click', () => {
+      if (!getUser()) {
+        sessionStorage.setItem('wudu-trial-pending', '1');
+        openLogin();
+        return;
+      }
+      openTrialApply();
+    });
+    // 登录后自动续接免费试用流程（短信 / 密码 / 演示账号登录均触发）
+    document.addEventListener('wudu-auth-change', () => {
+      if (sessionStorage.getItem('wudu-trial-pending') !== '1') return;
+      sessionStorage.removeItem('wudu-trial-pending');
+      openTrialApply();
+    });
+    // 产业链多选：展开收起 / 勾选 / 移除
+    function positionTrialChainPanel() {
+      if (!trialChainPanel || trialChainPanel.hidden) return;
+      const select = trialChainPanel.parentElement;
+      const card = trialChainPanel.closest('.trial-apply-card');
+      select.classList.remove('is-dropup');
+      if (!card) return;
+      const panelBottom = trialChainPanel.getBoundingClientRect().bottom;
+      const cardBottom = card.getBoundingClientRect().bottom;
+      if (panelBottom > cardBottom - 8) select.classList.add('is-dropup');
+    }
+    trialChainTrigger?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willOpen = trialChainPanel.hidden;
+      if (willOpen) renderTrialChainOptions();
+      trialChainPanel.hidden = !willOpen;
+      trialChainTrigger.classList.toggle('is-open', willOpen);
+      trialChainTrigger.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) positionTrialChainPanel();
+    });
+    trialChainPanel?.addEventListener('click', (event) => event.stopPropagation());
+    document.addEventListener('click', () => {
+      if (!trialChainPanel || trialChainPanel.hidden) return;
+      trialChainPanel.hidden = true;
+      trialChainTrigger?.classList.remove('is-open');
+      trialChainTrigger?.setAttribute('aria-expanded', 'false');
+    });
+    trialChainCats?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-trial-cat]');
+      if (!button) return;
+      activeTrialCat = button.dataset.trialCat;
+      if (trialChainSearch) trialChainSearch.value = '';
+      renderTrialChainCats();
+      renderTrialChainOptions();
+      trialChainGroups.scrollTop = 0;
+    });
+    trialChainSearch?.addEventListener('input', () => {
+      renderTrialChainOptions();
+      trialChainGroups.scrollTop = 0;
+    });
+    trialChainGroups?.addEventListener('change', (event) => {
+      const input = event.target.closest('input[type="checkbox"]');
+      if (!input || input.disabled) return;
+      if (input.checked) selectedTrialChains.add(input.value);
+      else selectedTrialChains.delete(input.value);
+      updateTrialChainSelection();
+    });
+    trialChainSelected?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-remove-chain]');
+      if (!button) return;
+      selectedTrialChains.delete(button.dataset.removeChain);
+      updateTrialChainSelection();
+      renderTrialChainOptions();
+    });
+    const trialApplyForm = document.getElementById('trialApplyForm');
+    trialApplyForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const errorBox = document.getElementById('trialApplyError');
+      const showError = (message) => { errorBox.textContent = message; errorBox.hidden = false; };
+      errorBox.hidden = true;
+      const name = document.getElementById('trialApplyName').value.trim();
+      const phone = document.getElementById('trialApplyPhone').value.trim();
+      const company = document.getElementById('trialApplyCompany').value.trim();
+      const industry = document.getElementById('trialApplyIndustry').value.trim();
+      const scene = document.getElementById('trialApplyScene').value.trim();
+      if (!name) return showError('请填写您的姓名');
+      if (!/^1\d{10}$/.test(phone)) return showError('请填写有效的11位联系电话');
+      if (!company) return showError('请填写公司名称');
+      if (!industry) return showError('请填写所属行业');
+      if (!selectedTrialChains.size) return showError('请选择要开通试用的产业链');
+      const user = getUser();
+      if (!user) return showError('请先登录后再提交申请');
+      // 提交申请：每条产业链生成一条待处理申请，写入后台共用的用户数据
+      const users = readUsers();
+      const record = users[phone] || (users[phone] = {});
+      if (!Array.isArray(record.trialApplications)) record.trialApplications = [];
+      const appliedAt = new Date().toISOString();
+      selectedTrialChains.forEach((chainName) => {
+        record.trialApplications.push({
+          id: `ta${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+          name: chainName, appliedAt, status: 'pending',
+          applicant: name, phone, company, industry, scene,
+          note: scene.slice(0, 120)
+        });
+      });
+      saveUsers(users);
+      notify(`申请已提交，共 ${selectedTrialChains.size} 条产业链，我们将尽快与您联系`);
+      trialApplyForm.reset();
+      resetTrialChainForm();
+    });
 
     const loginView = document.getElementById('loginView');
     const tabs = [...authShell.querySelectorAll('.auth-tab')];

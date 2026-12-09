@@ -683,7 +683,8 @@ const viewMeta = {
   'ai-chain': ['SMART CHAINING', '智能上链', '输入产业链与生成要求，模型匹配信源生成研报，确认后生成图谱并提交打标任务。'],
   solution: ['INDUSTRY CHAIN SOLUTIONS', '解决方案', '一站式产业链数字化解决方案：数据底座、能力体系与多元业务场景应用。'],
   'company-detail': ['COMPANY PROFILE', '企业详情', '查看企业在链上的位置、工商信息、知识产权、法律诉讼与经营表现。'],
-  'user-center': ['USER CENTER', '个人中心', '查看已开通的产业链服务订单、发票状态与平台通知，维护账号安全信息。']
+  'user-center': ['USER CENTER', '个人中心', '查看已开通的产业链服务订单、发票状态与平台通知，维护账号安全信息。'],
+  'trial-apply': ['FREE TRIAL', '申请试用', '填写企业信息提交免费试用申请，我们将尽快与您联系。']
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -811,9 +812,23 @@ function canExportCompanyList(chainName) {
   return canViewFullContact(chainName || currentIndustry);
 }
 
-// 企业清单导出：需已购买当前产业链的服务
-function requireExportPermission(chainName) {
+// 角色权限：新叶子优先，拆分前的旧叶子作为历史数据兼容回退
+function roleCan(perm, legacy) {
+  const P = window.WuduFrontPerms;
+  if (!P) return true;
+  if (typeof P.hasScoped === 'function') return P.hasScoped(perm, legacy);
+  return P.has(perm);
+}
+
+// 企业清单导出：需已购买当前产业链的服务，且角色开放导出权限
+// scope='list' 走上链企业清单的导出权限，scope='drawer' 走环节企业清单的导出权限
+function requireExportPermission(chainName, scope = 'list') {
   const name = chainName || currentIndustry;
+  const perm = scope === 'drawer' ? 'fg-node-export' : 'fg-list-export';
+  if (!roleCan(perm, 'fg-export')) {
+    window.WuduAuth?.openUpgrade(`「${name || '当前产业链'}」企业清单导出需开通正式服务后使用。`, name);
+    return false;
+  }
   if (canExportCompanyList(name)) return true;
   const label = `「${name || '当前产业链'}」企业清单导出`;
   if (getUserType() === 'visitor') {
@@ -826,6 +841,11 @@ function requireExportPermission(chainName) {
 
 // AI 功能（AI智能模块、AI尽调报告）：仅收费用户
 function requireAiPermission(featureName) {
+  // 角色权限：未开放「智能对话」时引导开通
+  if (!window.WuduFrontPerms?.has('fa-chat')) {
+    window.WuduAuth?.openUpgrade(`${featureName}需开通正式服务后使用。`);
+    return false;
+  }
   const type = getUserType();
   if (type === 'paid') return true;
   if (type === 'visitor') {
@@ -838,6 +858,11 @@ function requireAiPermission(featureName) {
 
 // 智能上链（调试阶段）：注册用户与会员用户均可用，游客需先登录
 function requireAiChainPermission() {
+  // 角色权限：未开放「智能上链」时引导开通
+  if (!window.WuduFrontPerms?.has('fa-chain')) {
+    window.WuduAuth?.openUpgrade('AI 智能助手需开通正式服务后使用。', currentIndustry || '');
+    return false;
+  }
   if (getUserType() !== 'visitor') return true;
   window.WuduAuth?.openLogin('智能上链为注册用户与会员用户专属功能，请先登录。');
   return false;
@@ -2722,9 +2747,77 @@ function renderCompanyFilterItem(filter, scope = 'list') {
 
 // 清单与侧边栏共用同一套筛选组件，各自维护 DOM（data-filter-scope）与状态
 // 抽屉由产业环节点开，环节条件冗余，且筛选项全部平铺一行、不设「更多筛选」
+/* 角色未开放「筛选功能」：隐藏清单与抽屉的筛选栏、已选条件与清空入口
+ * 上链企业清单走 fg-list-filter，环节企业清单走 fg-node-filter，各自独立 */
+function syncFilterPermissionVisibility() {
+  const P = window.WuduFrontPerms;
+  const listAllowed = P ? roleCan('fg-list-filter', 'fg-filter') : true;
+  const drawerAllowed = P ? roleCan('fg-node-filter', 'fg-filter') : true;
+  document.querySelectorAll('.company-filter-bar[data-filter-scope]').forEach((bar) => {
+    // 产业分析内的筛选属于分析能力，由 fg-analysis-op 单独控制，不跟随后台清单筛选权限
+    if (bar.dataset.filterScope === 'analysis') return;
+    const allowed = bar.dataset.filterScope === 'drawer' ? drawerAllowed : listAllowed;
+    bar.classList.toggle('is-hidden-by-role', !allowed);
+  });
+  document.querySelectorAll('[data-filter-chips]').forEach((chips) => {
+    if (chips.dataset.filterChips === 'drawer') {
+      chips.classList.toggle('is-hidden-by-role', !drawerAllowed);
+      return;
+    }
+    // 产业分析的已选条件跟随分析操作权限
+    if (chips.dataset.filterScope === 'analysis' || chips.dataset.filterChips === 'analysis') {
+      chips.classList.toggle('is-hidden-by-role', !analysisOpAllowed());
+      return;
+    }
+    chips.classList.toggle('is-hidden-by-role', !listAllowed);
+  });
+  // 抽屉内的「清空筛选」随筛选能力一并隐藏，但保留「显示 N / M 家」的结果计数
+  document.querySelectorAll('.node-drawer .drawer-filter-summary [data-clear-filters]').forEach((button) => {
+    button.classList.toggle('is-hidden-by-role', !drawerAllowed);
+  });
+  // 筛选栏与条件标签都隐藏后，抽屉筛选区只剩计数，去掉多余的上内边距
+  const drawerFilters = document.querySelector('.node-drawer .drawer-filters');
+  if (drawerFilters) drawerFilters.classList.toggle('is-filter-locked', !drawerAllowed);
+
+  // 产业分析：未开放操作权限时，环节筛选与地区选择置灰、不可操作（仍可查看统计结果）
+  const analysisOp = analysisOpAllowed();
+  document.querySelectorAll('.company-filter-bar[data-filter-scope="analysis"]').forEach((bar) => {
+    bar.classList.toggle('is-locked-by-role', !analysisOp);
+  });
+  const regionSelect = document.querySelector('#analysisRegionFilter');
+  if (regionSelect) {
+    regionSelect.disabled = !analysisOp;
+    regionSelect.closest('.region-filter-box')?.classList.toggle('is-locked-by-role', !analysisOp);
+  }
+}
+window.WuduSyncFilterPermission = syncFilterPermissionVisibility;
+
+// 产业分析操作权限：可操作产业环节、地区、地图穿透等筛选
+function analysisOpAllowed() {
+  const P = window.WuduFrontPerms;
+  // 历史数据只有 fg-analysis：视为同时具备操作权限
+  return P ? roleCan('fg-analysis-op', 'fg-analysis') : true;
+}
+window.WuduAnalysisOpAllowed = analysisOpAllowed;
+
+/* 按角色权限标记工作台页签的可用态
+ * 产业分析 / 上链企业清单未开放时，页签置灰不可点，避免用户点进去才被拦 */
+function syncWorkbenchTabPermission() {
+  const P = window.WuduFrontPerms;
+  const tabPerm = { analysisSection: 'fg-analysis', companySection: 'fg-company-list' };
+  document.querySelectorAll('.workbench-tab[data-section]').forEach((tab) => {
+    const perm = tabPerm[tab.dataset.section];
+    const locked = Boolean(P && perm && !P.has(perm));
+    tab.classList.toggle('is-locked-by-role', locked);
+    tab.setAttribute('aria-disabled', String(locked));
+  });
+}
+window.WuduSyncWorkbenchTabs = syncWorkbenchTabPermission;
+
 function renderCompanyFilterBar(scope = 'list') {
   const root = filterRoot(scope);
   if (!root) return;
+  syncFilterPermissionVisibility();
   const groups = root.querySelector('[data-filter-groups]');
   const advanced = root.querySelector('[data-filter-advanced]');
   const isDrawer = scope === 'drawer';
@@ -3036,15 +3129,21 @@ function renderCompanyList(profile = getProfile()) {
   if (companyListPage >= pageCount) companyListPage = pageCount - 1;
   if (companyListPage < 0) companyListPage = 0;
   const pageStart = companyListPage * pageSize;
-  const visibleRows = rows.slice(pageStart, pageStart + pageSize);
+  // 角色权限：整条产业链清单同样受可见条数约束，超出部分加遮罩
+  const roleLimit = window.WuduFrontPerms?.listCompanyLimit() || 0;
+  const cappedRows = roleLimit > 0 ? rows.slice(0, roleLimit) : rows;
+  const limitedRows = roleLimit > 0 && rows.length > roleLimit;
+  const visibleRows = cappedRows.slice(pageStart, pageStart + pageSize);
   setText('#companyListTotal', matchedTotal.toLocaleString('zh-CN'));
   setText('#companyListScope', profile
     ? `展示“${profile.title}”全部上链企业，支持分页浏览，点击企业名称可查看企业详情。`
     : '当前筛选只有官方产业体系命名，暂未接入对应的企业清单。');
   const filteredActive = hasActiveCompanyFilters();
-  $('#companyListSummary').textContent = rows.length > pageSize
-    ? `${filteredActive ? '筛选后' : ''}显示第 ${pageStart + 1}-${pageStart + visibleRows.length} 家，共 ${rows.length.toLocaleString('zh-CN')} 家匹配企业`
-    : `${filteredActive ? '筛选后' : ''}显示 ${rows.length} / ${uniqueTotal} 家匹配企业`;
+  $('#companyListSummary').textContent = limitedRows
+    ? `按当前服务权益展示前 ${cappedRows.length} 家，共 ${rows.length.toLocaleString('zh-CN')} 家匹配企业`
+    : rows.length > pageSize
+      ? `${filteredActive ? '筛选后' : ''}显示第 ${pageStart + 1}-${pageStart + visibleRows.length} 家，共 ${rows.length.toLocaleString('zh-CN')} 家匹配企业`
+      : `${filteredActive ? '筛选后' : ''}显示 ${rows.length} / ${uniqueTotal} 家匹配企业`;
   if (!visibleRows.length) {
     list.innerHTML = '<div class="company-list-empty"><div class="empty-graph-icon">' + icon('building', 'ui-icon') + '</div><strong>当前条件暂无企业清单</strong><p>可放宽筛选条件或更换产业链后继续查看。</p></div>';
     return;
@@ -3062,12 +3161,13 @@ function renderCompanyList(profile = getProfile()) {
     ].join('');
     return `<tr><td class="cell-index">${String(pageStart + index + 1).padStart(2, '0')}</td><td class="cell-company"><button class="company-name-link" type="button" data-company-key="${escapeHtml(company.displayName || company.name)}" title="查看企业详情">${escapeHtml(company.displayName || company.name)}</button><div class="company-name-tags">${statusTags}</div></td><td class="cell-center">${renderPopoverTrigger(`${nodes.length} 个`, '关联产业链节点', nodes)}</td><td><div class="table-honor">${honorChips.join('') || '<span class="cell-empty">—</span>'}</div></td><td>${renderContactCell(company.phones || [], { masked: maskedContact })}</td><td>${renderContactCell(company.emails || [], { masked: maskedContact })}</td><td class="cell-date">${escapeHtml(company.registeredDate || '—')}</td><td class="cell-legal">${escapeHtml(company.legalPerson || '—')}</td><td class="cell-capital">${escapeHtml(company.registeredCapital || '—')}</td><td class="cell-region" title="${escapeHtml(company.province || '')}">${escapeHtml(company.province || '—')}</td><td class="cell-region" title="${escapeHtml(company.city || '')}">${escapeHtml(company.city || '—')}</td><td class="cell-region" title="${escapeHtml(company.district || '')}">${escapeHtml(company.district || '—')}</td></tr>`;
   }).join('');
-  const pagerHtml = pageCount > 1
+  const pagerHtml = !limitedRows && pageCount > 1
     ? `<div class="company-list-pager search-result-pager"><button class="pager-button" type="button" data-list-pager="prev" aria-label="上一页" ${companyListPage === 0 ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button><span class="pager-info">第 <b class="pager-current">${companyListPage + 1}</b> / ${pageCount} 页 · 共 ${rows.length.toLocaleString('zh-CN')} 家</span><button class="pager-button next" type="button" data-list-pager="next" aria-label="下一页" ${companyListPage === pageCount - 1 ? 'disabled' : ''}><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button></div>`
     : '';
-  list.innerHTML = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>${pagerHtml}`;
+  const limitMaskHtml = limitedRows ? renderListLimitMask(roleLimit, rows.length, '当前产业链') : '';
+  list.innerHTML = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>${limitMaskHtml}${pagerHtml}`;
   window.WuduSyncExportEntryState?.();
-  if (pageCount > 1) {
+  if (!limitedRows && pageCount > 1) {
     const goToPage = (page) => {
       companyListPage = Math.min(Math.max(page, 0), pageCount - 1);
       const top = list.scrollTop;
@@ -3080,10 +3180,12 @@ function renderCompanyList(profile = getProfile()) {
 }
 
 /* 导出入口状态：无导出权限时按钮显示「需开通」提示，点击弹开通服务窗
- * 判定与 requireExportPermission 同一口径（收费用户 + 完整查看权限） */
+ * 判定与 requireExportPermission 同一口径（角色导出权限 + 收费用户 + 完整查看权限） */
 function syncExportEntryState() {
-  const locked = !canExportCompanyList();
-  ['#exportCompanyTable', '#drawerExportButton'].forEach((selector) => {
+  const lockedByService = !canExportCompanyList();
+  const listLocked = lockedByService || !roleCan('fg-list-export', 'fg-export');
+  const drawerLocked = lockedByService || !roleCan('fg-node-export', 'fg-export');
+  [['#exportCompanyTable', listLocked], ['#drawerExportButton', drawerLocked]].forEach(([selector, locked]) => {
     const btn = $(selector);
     if (!btn) return;
     btn.classList.toggle('is-locked', locked);
@@ -3094,7 +3196,7 @@ window.WuduSyncExportEntryState = syncExportEntryState;
 
 // 企业清单导出：按当前筛选结果生成 Excel；抽屉（环节内）与名单页各自取自己的数据源
 function exportCompanyTable(scope = 'list') {
-  if (!requireExportPermission()) return;
+  if (!requireExportPermission(null, scope)) return;
   if (!window.WuduXlsx) {
     showToast('导出组件未加载，请刷新页面后重试');
     return;
@@ -3551,6 +3653,9 @@ function renderGraph() {
   const companyMatchNodes = new Set(nodeCompanies.filter((company) => company.name.toLowerCase().includes(query)).map((company) => company.node));
   // 折叠预览态：登录未购链仅展示环节卡片（细分环节收起），深层查看操作一律弹开通服务
   const previewMode = isChainPreviewMode();
+  // 角色权限：折叠图谱下不提供展开 / 收起能力，环节卡片只保留一级环节名称
+  const collapseLocked = !roleCan('fg-collapse');
+  const flatGraph = previewMode || collapseLocked;
   // 列宽自适应：最小 240px 保底（放不下横向拖拉），列少时均摊铺满整行（如航空航天 3 列）
   chainMap.style.gridTemplateColumns = `repeat(${Math.max(profile.stages.length, 1)}, minmax(240px, 1fr))`;
   chainMap.innerHTML = profile.stages.map((stage, index) => {
@@ -3558,7 +3663,7 @@ function renderGraph() {
     const stageCountLabel = `${stage.count} 类`;
     const stageHasPaths = stageNodes.some((node) => Array.isArray(node.paths) && node.paths.length);
     // 折叠预览态也保留列头箭头：提示可点击，点击弹开通服务窗
-    const stageToggle = stageHasPaths
+    const stageToggle = stageHasPaths && !collapseLocked
       ? `<button class="stage-toggle" type="button" data-stage-toggle aria-expanded="${previewMode ? 'false' : 'true'}" aria-label="${previewMode ? '开通后可展开' : '折叠'}${escapeHtml(stage.title)}阶段全部细分环节" title="${previewMode ? '开通后可展开本阶段细分环节' : '折叠本阶段全部细分环节'}">${icon('chevron-down', 'ui-icon mini')}</button>`
       : '';
     return `<div class="stage-column ${stage.color} ${index > 0 ? 'connected-stage' : ''}"><div class="stage-heading"><div><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(stage.title)}</strong></div><b class="stage-count">${stageCountLabel}${stageToggle}</b></div><div class="node-list">${stageNodes.length ?     stageNodes.map((node) => {
@@ -3567,7 +3672,7 @@ function renderGraph() {
       const companyTotal = getNodeVisibleCompanyCount(node);
       const hasCompanies = companyTotal > 0;
       const statusMeta = NODE_STATUS_META[getNodeStatus(node.name, nodeStatusIndex).key];
-      const hierarchy = previewMode ? '' : renderNodeHierarchy(node, statusMeta.className);
+      const hierarchy = flatGraph ? '' : renderNodeHierarchy(node, statusMeta.className);
       const hasSubPaths = Array.isArray(node.paths) && node.paths.length;
       // 折叠预览态保留卡片右侧箭头：提示可点击，点击弹开通服务窗
       const expandToggle = hierarchy
@@ -3590,6 +3695,11 @@ function renderGraph() {
   $$('.node-path-toggle', chainMap).forEach((button) => button.addEventListener('click', (event) => {
     event.stopPropagation();
     event.preventDefault();
+    // 角色权限：未开放「环节收起 / 展开」时不允许折叠
+    if (!window.WuduFrontPerms?.has('fg-collapse')) {
+      promptChainUpgrade('收起或展开产业链环节');
+      return;
+    }
     const branch = button.closest('.node-path-node');
     if (!branch) return;
     const collapsed = branch.classList.toggle('is-collapsed');
@@ -3621,6 +3731,10 @@ function renderGraph() {
     event.stopPropagation();
     if (previewMode) {
       promptChainUpgrade('查看本阶段全部细分环节');
+      return;
+    }
+    if (!window.WuduFrontPerms?.has('fg-collapse')) {
+      promptChainUpgrade('收起或展开产业链环节');
       return;
     }
     const column = button.closest('.stage-column');
@@ -3724,6 +3838,11 @@ function openDrawer(nodeName, subpath = '') {
     promptChainUpgrade('查看该环节的细分环节与企业清单');
     return;
   }
+  // 角色权限：未开放环节企业清单时引导开通
+  if (!window.WuduFrontPerms?.has('fg-node-companies')) {
+    promptChainUpgrade('查看该环节企业清单');
+    return;
+  }
   const profileNode = getAllNodes().find((node) => node.name === nodeName);
   if (!profileNode) return;
   currentNode = profileNode;
@@ -3769,8 +3888,10 @@ function renderDrawerCompanies() {
   const companyRecords = getDrawerNodeRecords();
   const list = companyRecords.filter((company) => companyMatchesCompanyFilters(company, 'drawer'));
   const total = currentNode.companyNames?.length ?? companyRecords.length;
-  $('#drawerFilterResult').textContent = `显示 ${list.length} / ${total} 家`;
+  const board = $('#drawerCompanyList');
   if (!list.length) {
+    $('#drawerFilterResult').textContent = `显示 0 / ${total} 家`;
+    board?.classList.remove('is-limited');
     $('#drawerCompanyList').innerHTML = '<div class="empty-state">没有符合当前筛选的企业<br/><small>可以清空筛选条件后再试。</small></div>';
     return;
   }
@@ -3781,10 +3902,52 @@ function renderDrawerCompanies() {
     nodeMap.get(item.name).add(item.node);
   });
   const head = `<thead><tr><th class="col-index">序号</th><th class="col-company">企业名称</th><th class="col-nodes">关联节点</th><th class="col-honor">企业荣誉</th><th class="col-phone">联系电话</th><th class="col-email">联系邮箱</th><th class="col-date">成立日期</th><th class="col-legal">法定代表人</th><th class="col-capital">注册资本</th><th class="col-region">省份</th><th class="col-region">城市</th><th class="col-region">区县</th></tr></thead>`;
-  const body = list.map((company, index) => renderDrawerCompanyRow(company, index, [...(nodeMap.get(company.name) || new Set())])).join('');
-  $('#drawerCompanyList').innerHTML = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>`;
+  // 角色权限：环节企业清单按角色设定的条数截断，剩余部分用遮罩引导开通
+  const limit = window.WuduFrontPerms?.nodeCompanyLimit() || 0;
+  const limited = limit > 0 && list.length > limit;
+  const visibleList = limited ? list.slice(0, limit) : list;
+  const body = visibleList.map((company, index) => renderDrawerCompanyRow(company, index, [...(nodeMap.get(company.name) || new Set())])).join('');
+  const tableHtml = `<div class="company-table-scroll"><table class="company-table">${head}<tbody>${body}</tbody></table></div>`;
+  $('#drawerFilterResult').textContent = limited
+    ? `显示 ${limit} / ${list.length} 家（当前权益上限 ${limit} 家）`
+    : `显示 ${list.length} / ${total} 家`;
+  $('#drawerCompanyList').innerHTML = limited
+    ? `${tableHtml}${renderListLimitMask(limit, list.length, '该环节')}`
+    : tableHtml;
+  // 受限时切换容器布局，让表格与遮罩上下排布、遮罩参与剩余高度分配
+  board?.classList.toggle('is-limited', limited);
   window.WuduSyncExportEntryState?.();
 }
+
+/* 清单可见条数限制的遮罩层：盖住剩余区域，并给出开通引导话术与按钮 */
+function renderListLimitMask(limit, total, scopeLabel = '当前产业链') {
+  const remain = total - limit;
+  return `<div class="list-limit-mask">
+    <div class="list-limit-mask-inner">
+      <span class="list-limit-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></span>
+      <strong>仅展示前 ${limit} 家企业</strong>
+      <p>${scopeLabel}还有 <b>${remain}</b> 家企业未展示。开通正式服务后，可查看完整企业清单、联系方式、企业详情与导出能力。</p>
+      <div class="list-limit-actions">
+        <button class="button primary" type="button" data-limit-upgrade>立即开通服务</button>
+        <button class="button secondary" type="button" data-limit-consult>咨询顾问</button>
+      </div>
+      <small>已展示 ${limit} / ${total} 家</small>
+    </div>
+  </div>`;
+}
+
+// 遮罩层按钮：开通服务窗 / 在线咨询
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-limit-upgrade]')) {
+    event.preventDefault();
+    window.WuduAuth?.openUpgrade('开通后可查看完整企业清单、联系方式、企业详情与导出能力。', currentIndustry || '');
+    return;
+  }
+  if (event.target.closest('[data-limit-consult]')) {
+    event.preventDefault();
+    window.WuduAuth?.openOnlineConsult?.('企业清单开通咨询');
+  }
+});
 
 function closeDrawer() {
   $('#drawerBackdrop').hidden = true;
@@ -3795,6 +3958,11 @@ function closeDrawer() {
 
 function setView(view) {
   if (view === 'analysis') view = 'graph';
+  // 角色权限：未开放产业图谱查看时，图谱主视图不允许进入
+  if (view === 'graph' && !window.WuduFrontPerms?.has('fg-view')) {
+    promptChainUpgrade('查看产业图谱');
+    return;
+  }
   // AI智能为收费用户专属：游客弹登录窗，注册用户弹开通服务窗
   if (view === 'ai' && !requireAiPermission('AI智能')) return;
   // 智能上链调试阶段：注册用户与会员用户可用，游客弹登录窗
@@ -3812,6 +3980,9 @@ function setView(view) {
 
 // 个人中心等外部模块需要复用视图切换（内嵌页面，非浮层）
 window.WuduSetView = setView;
+
+// 当前产业链：供 front-perms 判断「角色配置是否对该链生效」
+window.WuduCurrentChain = () => currentIndustry || '';
 
 // 个人中心「我的服务」的服务名即产业链名，但与图谱目录存在少量别名差异，
 // 这里统一映射后再进入详情，避免出现点进去是空图谱的情况
@@ -3921,7 +4092,7 @@ nodeCompanies.forEach((company) => {
 
 const companyDetailOrigin = { view: 'graph', node: '', path: '' };
 
-function openCompanyDetailRecord(record) {
+function openCompanyDetailRecord(record, scope = '') {
   if (!record) { showToast('未找到该企业的演示样本'); return; }
   // 游客不可查看企业详情：弹登录窗引导注册
   if (getUserType() === 'visitor') {
@@ -3930,6 +4101,13 @@ function openCompanyDetailRecord(record) {
   }
   // 折叠预览态：企业详情属深层信息，触发开通服务窗
   if (isChainPreviewMode()) {
+    promptChainUpgrade('查看企业详情');
+    return;
+  }
+  // 角色权限：环节清单看上链清单各自的「查看企业详情」
+  const detailScope = scope || (document.body.classList.contains('drawer-open') ? 'drawer' : 'list');
+  const detailPerm = detailScope === 'drawer' ? 'fg-node-detail' : 'fg-list-detail';
+  if (!roleCan(detailPerm, 'fg-company-detail')) {
     promptChainUpgrade('查看企业详情');
     return;
   }
@@ -3945,10 +4123,10 @@ function openCompanyDetailRecord(record) {
   $$('.primary-nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === 'graph'));
 }
 
-function openCompanyDetailByKey(key) {
+function openCompanyDetailByKey(key, scope = '') {
   if (!key) return;
   const record = companyRecordIndex.get(key) || nodeCompanies.find((company) => company.name === key);
-  openCompanyDetailRecord(record);
+  openCompanyDetailRecord(record, scope);
 }
 
 function closeCompanyDetail() {
@@ -3964,6 +4142,11 @@ function closeCompanyDetail() {
 
 // 产业分析地图/下拉选择地区：再点一次同地区取消筛选
 function selectAnalysisRegion(province) {
+  // 角色权限：未开放产业分析操作权限时，不允许筛选或地图穿透
+  if (!analysisOpAllowed()) {
+    promptChainUpgrade('产业分析的地区筛选与地图穿透');
+    return;
+  }
   analysisRegionFilter = analysisRegionFilter === province ? '' : province;
   renderAnalysis(getProfile());
   showToast(analysisRegionFilter
@@ -4265,6 +4448,12 @@ function setWorkbenchSection(sectionId) {
     promptChainUpgrade();
     return;
   }
+  // 角色权限：未开放的页签不允许进入，改为引导开通
+  const permOfSection = { analysisSection: 'fg-analysis', companySection: 'fg-company-list' };
+  if (permOfSection[sectionId] && !window.WuduFrontPerms?.has(permOfSection[sectionId])) {
+    promptChainUpgrade(permOfSection[sectionId] === 'fg-analysis' ? '查看产业分析' : '查看上链企业清单');
+    return;
+  }
   const target = document.getElementById(sectionId);
   if (!target) return;
   $$('.workbench-tab').forEach((tab) => {
@@ -4277,6 +4466,8 @@ function setWorkbenchSection(sectionId) {
   if (sectionId === 'analysisSection') {
     renderDistribution();
     renderAnalysis(getProfile());
+    // 每次进入产业分析都按角色权限刷新筛选入口的可操作态
+    syncFilterPermissionVisibility();
   }
 }
 
@@ -4451,6 +4642,9 @@ function init() {
   populateIndustryNameOptions(false);
   initializeRegionScopePicker();
   renderGraph();
+  // 首屏按当前角色能力定一次筛选栏/筛选项可见性与页签可用态
+  syncFilterPermissionVisibility();
+  syncWorkbenchTabPermission();
   // 点击顶部导航“产业图谱”：始终先进入产业链选择页（而非上次查看的链），
   // 让用户看到图谱已覆盖的产业链全貌；点具体链后再进入图谱详情
   // 仅绑定视图类导航（data-view）；外链（产业资讯）与下拉菜单（更多产品/更多服务）不参与视图切换
@@ -4465,6 +4659,9 @@ function init() {
   // 登录 / 退出 / 会员类型变化：按新的用户权限重置产业链范围，并回到产业链选择页
   document.addEventListener('wudu-auth-change', () => {
     closeDrawer();
+    // 登录 / 退出 / 角色变化后重新核对筛选能力，避免沿用上一个角色的可见性
+    syncFilterPermissionVisibility();
+    syncWorkbenchTabPermission();
     // 登录/开通/退出后尽量停留在当前页面：当前链仍可见时保持详情（如付款后立即解锁完整图谱），
     // 仅当当前链不再可见（如退出登录后非限免链）才回到产业链选择页
     if (currentIndustry && chainAllowed(currentIndustry)) {
@@ -4539,7 +4736,8 @@ function init() {
       const nameLink = event.target.closest('[data-company-key]');
       if (!nameLink) return;
       event.preventDefault();
-      openCompanyDetailByKey(nameLink.dataset.companyKey);
+      // 抽屉里的企业详情走环节清单权限，名单页走清单页权限
+      openCompanyDetailByKey(nameLink.dataset.companyKey, selector === '#drawerCompanyList' ? 'drawer' : 'list');
     });
   });
   $('#companyDetailBack')?.addEventListener('click', closeCompanyDetail);

@@ -408,13 +408,22 @@ button { font: inherit; cursor: pointer; }
 .admin-link-btn.is-danger:hover { color: #ff7875; }
 
 /* ---------- 表格 ---------- */
-.admin-table-tools { display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px; }
+.admin-table-tools { display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px; flex-wrap: wrap; row-gap: 10px; }
 
 .admin-table-tools input { width: 260px; min-height: 32px; padding: 0 12px; border: 1px solid #e5e6eb; border-radius: 4px; font: inherit; font-size: 13px; outline: none; transition: border-color .15s ease; }
+/* 关键词输入框固定宽度，换行时不被压缩 */
+.admin-table-tools input[type="text"] { flex: 0 0 auto; }
 
 .admin-table-tools input:focus { border-color: #1677ff; }
 
+/* 占位提示文字只是提示作用，颜色弱于正式输入内容 */
+.admin-table-tools input::placeholder { color: #c9cdd4; opacity: 1; }
+.admin-table-tools input::-webkit-input-placeholder { color: #c9cdd4; }
+.admin-table-tools input::-moz-placeholder { color: #c9cdd4; opacity: 1; }
+
 #userServicePicker { flex: 0 0 180px; width: 180px; }
+/* 批量操作按钮靠右对齐 */
+#userBatchBar { margin-left: auto; }
 /* 角色管理筛选与批量操作 */
 .admin-role-status-select { width: 110px; min-height: 32px; padding: 0 10px; border: 1px solid #e5e6eb; border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: #1f2329; outline: none; cursor: pointer; }
 .admin-role-status-select:focus { border-color: #1677ff; }
@@ -423,14 +432,229 @@ button { font: inherit; cursor: pointer; }
 /* 角色表格：角色名称贴近勾选框 */
 #roleTable th:first-child, #roleTable td:first-child { width: 36px; padding-right: 6px; }
 #roleTable th:nth-child(2), #roleTable td:nth-child(2) { padding-left: 4px; }
+/* 运营角色 / 前台角色两个页签共用同一套列宽，切换时单元格宽度不跳动 */
+#roleTable { table-layout: fixed; }
+#roleTable .th-check { width: 36px; }
+#roleTable .th-role-status { width: 110px; }
+#roleTable .th-role-time { width: 156px; }
+#roleTable .th-op { width: 120px; }
+/* 固定布局下长角色名不撑破列宽 */
+#roleTable td .admin-role-actions { width: 100%; }
+#roleTable td:nth-child(2) strong { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* 用户 / 管理员账号表格：勾选列 */
+/* 勾选框左侧留出与工具栏搜索框相同的内距（16px），使两者左边缘对齐 */
 #userTable th:first-child, #userTable td:first-child,
-#accountTable th:first-child, #accountTable td:first-child { width: 36px; padding-right: 6px; text-align: center; }
+#accountTable th:first-child, #accountTable td:first-child { width: 36px; padding-left: 16px; padding-right: 4px; text-align: left; }
 
 .admin-role-name-wrap { position: relative; display: block; }
 .admin-role-name-wrap input { width: 100%; padding-right: 58px !important; }
 .admin-role-name-wrap i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #a9aeb8; font-size: 12px; font-style: normal; pointer-events: none; }
 .admin-role-perm-label { margin-bottom: -6px; font-size: 12.5px; color: #4e5969; }
+/* 角色分类页签：与「产业链展示」页签完全同一套样式 */
+.admin-role-tabs .admin-tab { display: inline-flex; align-items: center; }
+
+/* ===== 前台角色权限配置（页签式：产业图谱 / AI 助手） ===== */
+.admin-role-config {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid #e5e6eb;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.admin-role-config[hidden] { display: none; }
+.admin-role-config-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 24px;
+  padding: 0 14px;
+  border-bottom: 1px solid #e5e6eb;
+  background: #fafbfc;
+}
+.admin-role-config-tab {
+  position: relative;
+  padding: 11px 2px;
+  border: 0;
+  background: none;
+  color: #4e5969;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color .15s ease;
+}
+.admin-role-config-tab:hover { color: #1677ff; }
+.admin-role-config-tab.is-active { color: #1677ff; font-weight: 500; }
+.admin-role-config-tab.is-active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: #1677ff;
+}
+.admin-role-config-body { flex: 1 1 auto; max-height: min(62vh, 460px); overflow-y: auto; }
+.admin-role-config-pane { display: none; padding: 0 14px 14px; }
+.admin-role-config-pane.is-active { display: block; }
+
+/* 二级子页签：图谱展示 / 产业分析 / 上链企业清单（视觉弱于主页签） */
+.admin-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 -14px 2px;
+  padding: 0 14px;
+  border-bottom: 1px solid #f2f3f5;
+  background: #fff;
+}
+.admin-subtab {
+  position: relative;
+  padding: 9px 0 8px;
+  border: 0;
+  background: none;
+  color: #86909c;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color .15s ease;
+}
+.admin-subtab:hover { color: #1677ff; }
+.admin-subtab.is-active { color: #1677ff; font-weight: 500; }
+.admin-subtab.is-active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: #1677ff;
+}
+.admin-subpane { display: none; }
+.admin-subpane.is-active { display: block; }
+
+.admin-config-group { padding: 9px 0 1px; border-bottom: 1px solid #f2f3f5; }
+.admin-config-group:last-child { border-bottom: 0; padding-bottom: 0; }
+.admin-config-group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.admin-config-group-head h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: #1f2329; }
+.admin-config-group-head small { color: #a9aeb8; font-size: 11px; line-height: 1.5; }
+/* 行标签与右侧选项首行垂直居中对齐：首行所有元素统一 22px 行高，顶对齐即居中 */
+.admin-config-row { display: flex; align-items: flex-start; gap: 12px; padding: 3px 0; }
+/* display:flex 会覆盖 [hidden] 的默认 display:none，需显式声明 */
+.admin-config-row[hidden] { display: none; }
+.admin-config-row.is-disabled { opacity: .55; }
+.admin-config-label {
+  flex: 0 0 58px;
+  color: #4e5969;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.admin-config-options { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; flex: 1 1 auto; min-width: 0; }
+/* 首行统一行高 22px：标签与各选项（含数字输入框）在行内垂直居中，视觉上处于同一水平线 */
+.admin-config-row > .admin-config-label,
+.admin-config-row > .admin-config-options > .admin-choice,
+.admin-config-row > .admin-config-options > .admin-choice-children { min-height: 22px; }
+.admin-config-hint { flex: 1 0 100%; margin-top: -2px; color: #a9aeb8; font-size: 11px; line-height: 1.5; }
+.admin-config-hint.is-error { color: #ff4d4f; }
+.admin-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #1f2329;
+  font-size: 12.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* 覆盖弹窗内 .admin-form label { display:grid } 与 label span { display:block } 的通用规则 */
+.admin-role-config .admin-choice,
+.admin-role-config .admin-choice > span { display: inline-flex; align-items: center; }
+.admin-role-config .admin-choice > span { display: inline; }
+/* 单选/复选控件要抵掉 .admin-form input 的 min-height:36px / padding / border，
+   否则 14px 的控件被撑到 36px 高，行内文字与左侧行标签错位 */
+.admin-form .admin-choice input[type="radio"],
+.admin-form .admin-choice input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  accent-color: #1677ff;
+  cursor: pointer;
+}
+.admin-choice input[type="radio"],
+.admin-choice input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: #1677ff; cursor: pointer; }
+.admin-choice.is-disabled { color: #c9cdd4; cursor: not-allowed; }
+.admin-choice.is-disabled input { cursor: not-allowed; }
+/* 前置条件未满足（如「可下载」需先选「允许查看全部」）：灰显但保留提示能力 */
+.admin-choice.is-locked,
+.admin-choice.is-locked span { color: #c9cdd4; cursor: not-allowed; }
+.admin-choice.is-locked input,
+.admin-choice.is-locked input[type="checkbox"],
+.admin-choice.is-locked input[type="radio"] { cursor: not-allowed; }
+.admin-choice.is-locked span { text-decoration: underline dotted #c9cdd4; text-underline-offset: 3px; }
+/* 前置条件提示气泡 */
+.admin-gate-tip {
+  position: fixed;
+  z-index: 3000;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(29, 33, 41, .92);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity .15s ease, transform .15s ease, visibility .15s ease;
+  pointer-events: none;
+}
+.admin-gate-tip.is-visible { opacity: 1; visibility: visible; transform: translateY(0); }
+/* 「开启 xxx」与其下级选项之间的竖线，用来表达上下级关系 */
+.admin-choice-divider {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: #e5e6eb;
+}
+.admin-choice-divider[hidden] { display: none; }
+/* 下级选项组：默认与上级在同一行内横向排列 */
+.admin-choice-children {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  min-width: 0;
+}
+.admin-choice-children[hidden] { display: none; }
+.admin-choice-num {
+  width: 56px;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 1px solid #e5e6eb;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2329;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: center;
+  outline: none;
+}
+/* 抵掉 .admin-form input 的 min-height:36px，与外层文字行高对齐 */
+.admin-form .admin-choice-num { min-height: 22px; height: 22px; padding: 0 4px; }
+.admin-choice-num:focus { border-color: #1677ff; }
+.admin-choice-num:disabled { background: #f7f8fa; color: #c9cdd4; }
+
 .admin-role-perm-tree { max-height: 46vh; overflow-y: auto; padding: 10px 12px; border: 1px solid #e5e6eb; border-radius: 4px; }
 .admin-role-tree-group + .admin-role-tree-group { margin-top: 6px; }
 .admin-role-tree-row { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12.5px; color: #1f2329; }
@@ -484,6 +708,7 @@ button { font: inherit; cursor: pointer; }
 
 .admin-badge.paid { background: #fff7e6; color: #d48806; }
 .admin-badge.registered { background: #e8f3ff; color: #1677ff; }
+.admin-badge.trial { background: #f0f5ff; color: #597ef7; }
 .admin-badge.ok { background: #f6ffed; color: #52c41a; }
 .admin-badge.disabled { background: #fff2f0; color: #ff4d4f; }
 
@@ -699,7 +924,13 @@ button { font: inherit; cursor: pointer; }
 #roleDialogLayer .admin-form-status[hidden] { display: none; }
 /* 超级管理员权限勾选：与普通角色完全一致的原生小勾选框，仅禁用交互表示锁定不可取消 */
 .admin-role-perm-tree .admin-check[data-locked] { pointer-events: none; opacity: .85; }
-#roleDialogLayer .admin-dialog { width: min(620px, 100%); }
+#roleDialogLayer { padding: 16px; }
+#roleDialogLayer .admin-dialog { display: flex; flex-direction: column; width: min(660px, 100%); max-height: 96vh; overflow: hidden; }
+#roleDialogLayer .admin-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* 权限树自适应剩余高度，仅在树内部滚动，避免弹窗整体滚动导致底部按钮被推走 */
+#roleDialogLayer .admin-role-perm-tree { flex: 1 1 auto; min-height: 180px; max-height: none; overflow-y: auto; }
+/* 前台角色的页签式配置：占满剩余高度，内容超出时在面板内滚动 */
+#roleDialogLayer .admin-role-config { flex: 0 1 auto; min-height: 0; }
 
 /* ---------- Toast ---------- */
 .admin-toast {
@@ -810,6 +1041,9 @@ button { font: inherit; cursor: pointer; }
 
 /* ===== 用户管理：搜索栏 / 数量链接 / 分页 / 详情弹窗 ===== */
 .admin-tool-label { color: #4e5969; font-size: 13px; white-space: nowrap; }
+/* 标签与时间区间绑定为不可拆分的整体，换行时不会把标签单独留在上一行；
+   内距与外层 gap 保持一致，避免相邻项距离有宽有窄 */
+.admin-tool-group { display: inline-flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .admin-tool-sep { color: #c9cdd4; font-style: normal; }
 .admin-date-input {
   height: 32px; padding: 0 8px; border: 1px solid #e5e6eb; border-radius: 4px;
@@ -817,6 +1051,40 @@ button { font: inherit; cursor: pointer; }
 }
 .admin-date-input:hover { border-color: #c9cdd4; }
 .admin-date-input:focus { outline: none; border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .1); }
+
+/* 时间跨度：两个日期输入合并为一个整体控件，中间用短横线分隔 */
+.admin-date-range {
+  display: inline-flex; align-items: center; flex: 0 0 auto;
+  height: 32px; border: 1px solid #e5e6eb; border-radius: 4px;
+  background: #fff; overflow: hidden; transition: border-color .15s ease;
+}
+.admin-date-range:hover { border-color: #c9cdd4; }
+.admin-date-range:focus-within { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22, 119, 255, .1); }
+/* 抵掉 .admin-table-tools input 的通用尺寸与边框，避免双边框 / 撑高 */
+.admin-table-tools .admin-date-range input[type="date"] {
+  width: 130px; min-height: 0; height: 30px;
+  padding: 0 6px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.admin-table-tools .admin-date-range input[type="date"]:focus { outline: none; border-color: transparent; box-shadow: none; }
+/* 未选日期时隐藏浏览器原生的「yyyy/mm/日」，改由覆盖层显示中文提示 */
+.admin-date-range input[type="date"]::-webkit-datetime-edit { transition: color .1s ease; }
+.admin-date-range input[type="date"].is-empty::-webkit-datetime-edit { color: transparent; }
+.admin-date-range input[type="date"].is-empty:focus::-webkit-datetime-edit { color: inherit; }
+/* 中文占位提示层 */
+.admin-date-mask {
+  position: absolute; top: 50%; left: 6px; transform: translateY(-50%);
+  color: #c9cdd4; font-size: 12.5px; line-height: 1;
+  white-space: nowrap; pointer-events: none; user-select: none;
+}
+.admin-date-cell { position: relative; display: inline-flex; align-items: center; }
+/* 区间分隔符：仅一根短横线，不带边框与底色，颜色比提示文字略深 */
+.admin-date-range-sep {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 30px; flex: 0 0 14px;
+  border: 0; background: transparent; color: #86909c;
+  font-style: normal; font-size: 13px; line-height: 1; user-select: none;
+}
 
 .admin-count-link {
   display: inline-flex; align-items: center; gap: 4px; padding: 0;
@@ -898,6 +1166,7 @@ button { font: inherit; cursor: pointer; }
   font-size: 11px; font-style: normal; line-height: 17px; text-align: center;
 }
 .admin-service-tab.is-active .admin-tab-count { background: #e8f3ff; color: #1677ff; }
+.admin-tab.is-active .admin-tab-count { background: #e8f3ff; color: #1677ff; }
 .admin-user-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
 .admin-user-body .admin-service-panel { min-width: 0; }
 .admin-user-tip {
@@ -1383,4 +1652,167 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 560px) {
   .admin-service-filters { grid-template-columns: minmax(125px, .8fr) minmax(0, 1.2fr); gap: 8px; }
   .admin-category-menu { grid-template-columns: minmax(110px, 38%) minmax(150px, 1fr); width: min(360px, calc(100vw - 48px)); }
+}
+
+/* ===== 用户管理 · 试用状态 ===== */
+/* 用户表共 11 列：列宽交给内容自适应，各列统一内距。
+ * 内容合计约 807px，容器 1030px，富余空间均匀分到每列左右留白，
+ * 既不出现某列被压得放不下表头，也不会出现大片空白。 */
+#userTable { table-layout: auto; }
+#userTable th, #userTable td { padding: 9px; }
+/* 勾选列：左边距与工具栏搜索框对齐（16px），右侧只留 4px */
+#userTable th:first-child, #userTable td:first-child { padding-left: 16px; padding-right: 4px; }
+/* 用户ID / 操作列为固定视觉宽度，不随内容伸缩 */
+#userTable .th-uid { width: 74px; }
+#userTable .th-op { width: 104px; }
+/* 操作列：最右侧删除按钮的右边缘与工具栏「删除」按钮对齐（工具栏右内距 16px）。
+ * 左内距同步收窄，保持该列内距总量不变，避免撑宽表格产生横向滚动。 */
+#userTable td:last-child { padding-left: 2px; padding-right: 16px; }
+/* 时间列：日期与时分不换行，字号略小但仍与其他列同一内距 */
+#userTable td.td-time { font-size: 12px; white-space: nowrap; }
+/* 试用状态列：徽章与齿轮按钮之间留 6px，右侧多留 2px 避免贴边 */
+#userTable td.td-trial { padding-right: 12px; }
+.admin-trial-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }.admin-badge.trial-pending { background: #fff2f0; color: #ff4d4f; }
+.admin-badge.trial-active { background: #e8f3ff; color: #1677ff; }
+.admin-badge.trial-none { background: #f2f3f5; color: #86909c; }
+.admin-badge.trial-ended { background: #fff7e6; color: #d48806; }
+
+/* 试用服务抽屉（复用用户详情抽屉的右侧滑出形态） */
+#trialDialogLayer { justify-content: flex-end; padding: 0; z-index: 210; }
+#trialDialogLayer .admin-dialog {
+  display: flex; flex-direction: column;
+  width: min(1180px, 100vw); height: 100%; max-height: 100%;
+  padding: 0; overflow: hidden; border-radius: 0;
+  box-shadow: -8px 0 28px rgba(31, 35, 41, .14);
+  animation: service-drawer-enter .22s ease-out;
+}
+#trialDialogLayer .admin-dialog-head { flex: 0 0 auto; padding: 16px 20px 6px; }
+#trialDialogLayer .admin-dialog-head h3 { font-size: 16px; }
+#trialDialogLayer .admin-dialog-sub { flex: 0 0 auto; margin: 0; padding: 0 20px 14px; border-bottom: 1px solid #f2f3f5; color: #86909c; font-size: 12.5px; }
+#trialDialogLayer .admin-dialog-foot { flex: 0 0 auto; margin: 0; padding: 14px 20px; border-top: 1px solid #e5e6eb; background: #fff; }
+#trialOpenDialogLayer, #trialEndLayer, #trialDetailLayer { z-index: 230; }
+.admin-trial-nav { margin-top: 18px; }
+.admin-trial-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
+.admin-trial-body .admin-service-panel { min-width: 0; }
+.admin-trial-body .admin-user-tip { margin-top: 12px; }
+
+/* 试用申请：卡片式（申请基本信息 + 产业链需求列表） */
+.admin-trial-apply-list { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.admin-trial-apply-card { border: 1px solid #e5e6eb; border-radius: 8px; background: #fff; overflow: hidden; }
+.admin-trial-apply-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; background: #f7f8fa; border-bottom: 1px solid #e5e6eb; }
+.admin-trial-apply-head-title { display: flex; align-items: center; gap: 8px; min-width: 0; color: #1f2329; font-size: 13px; font-weight: 600; }
+.admin-trial-apply-index { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; background: #1677ff; color: #fff; font-size: 11px; font-weight: 600; flex: 0 0 auto; }
+.admin-trial-apply-time { color: #86909c; font-size: 12px; white-space: nowrap; }
+.admin-trial-apply-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; padding: 14px 16px 6px; }
+.admin-trial-apply-field { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12.5px; line-height: 1.5; }
+.admin-trial-apply-field span { color: #86909c; flex: 0 0 auto; }
+.admin-trial-apply-field b { color: #1f2329; font-weight: 500; overflow-wrap: anywhere; }
+.admin-trial-apply-scene { padding: 8px 16px 14px; color: #4e5969; font-size: 12.5px; line-height: 1.6; }
+.admin-trial-apply-scene span { color: #86909c; }
+.admin-trial-chain-head, .admin-trial-chain-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 150px; align-items: center; gap: 10px; padding: 9px 16px; }
+.admin-trial-chain-head { background: #fafbfc; border-top: 1px solid #f0f1f3; border-bottom: 1px solid #f0f1f3; color: #86909c; font-size: 11.5px; }
+.admin-trial-chain-row + .admin-trial-chain-row { border-top: 1px solid #f2f3f5; }
+.admin-trial-chain-row { font-size: 12.5px; }
+.admin-trial-chain-name { display: inline-flex; align-items: center; gap: 8px; color: #1f2329; font-weight: 500; min-width: 0; }
+.admin-trial-chain-dot { width: 5px; height: 5px; border-radius: 50%; background: #1677ff; flex: 0 0 auto; }
+.admin-trial-chain-row .admin-link-btn { padding: 3px 0; }
+
+/* 试用操作按钮：带边框的小按钮（申请需求行 / 服务列表操作列） */
+.admin-trial-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 26px; padding: 0 11px;
+  border: 1px solid #d9d9d9; border-radius: 4px;
+  background: #fff; color: #4e5969;
+  font: inherit; font-size: 12px; line-height: 1; white-space: nowrap;
+  cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.admin-trial-btn:hover { border-color: #1677ff; color: #1677ff; }
+.admin-trial-btn.is-primary { border-color: #1677ff; color: #1677ff; }
+.admin-trial-btn.is-primary:hover { background: #1677ff; color: #fff; }
+.admin-trial-btn.is-danger:hover { border-color: #ff4d4f; color: #ff4d4f; }
+.admin-trial-btn.is-danger.is-solid { border-color: #ff4d4f; color: #ff4d4f; }
+.admin-trial-btn.is-danger.is-solid:hover { background: #ff4d4f; color: #fff; }
+/* 已结束服务：保留按钮占位但灰显不可点 */
+.admin-trial-btn:disabled,
+.admin-trial-btn:disabled:hover {
+  border-color: #e5e6eb; background: #f7f8fa; color: #c9cdd4; cursor: not-allowed;
+}
+.admin-trial-actions { gap: 8px; }
+/* 抽屉头部用户信息后的整体试用状态标签 */
+.admin-trial-head-badge { margin-left: 10px; }
+
+/* 试用服务详情弹窗 */
+.admin-dialog-trial-detail { width: min(560px, 100%); }
+.admin-dialog-trial-detail .admin-od-summary { margin-top: 14px; }
+.admin-dialog-trial-detail .admin-form { margin-top: 14px; }
+.admin-trial-detail-foot { align-items: center; }
+.admin-trial-detail-foot .admin-foot-space { flex: 1 1 auto; }
+/* 详情弹窗里的危险操作按钮：描边红，避免整屏最抢眼的实心红块 */
+.admin-trial-danger-btn { border-color: #ffc9cb; color: #ff4d4f; }
+.admin-trial-danger-btn:hover { border-color: #ff4d4f; background: #fff2f0; color: #ff4d4f; }
+.admin-trial-detail-head-tag { margin-left: 6px; }
+@media (max-width: 1100px) {
+  .admin-trial-apply-info { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+  .admin-trial-chain-head, .admin-trial-chain-row { grid-template-columns: minmax(0, 1fr) 84px 132px; }
+}
+.admin-trial-table-wrap { width: 100%; overflow-x: auto; margin-top: 12px; }
+.admin-trial-table-wrap .admin-trial-table { margin-top: 0; }
+.admin-trial-svc-table { min-width: 980px; }
+.admin-trial-table { width: 100%; margin-top: 12px; table-layout: fixed; }
+.admin-trial-table thead th { position: sticky; top: 0; z-index: 2; box-shadow: inset 0 -1px 0 #e5e6eb; }
+.admin-trial-table .th-order { width: 60px; }
+.admin-trial-table .th-status { width: 90px; }
+.admin-trial-table .th-op { width: 248px; }
+.admin-trial-table .th-term { width: 132px; }
+.admin-trial-table .th-time { width: 140px; }
+.admin-trial-table td { white-space: normal; overflow-wrap: anywhere; }
+/* 剩余时长列保持单行，避免「剩 16 天 23 小时」被拆成两行 */
+.admin-trial-table td:nth-child(5) { white-space: nowrap; }
+.admin-trial-table .admin-trial-remain { white-space: nowrap; }
+.admin-trial-table .admin-trial-name { color: #1f2329; font-weight: 500; }
+.admin-trial-table .td-scene { color: #4e5969; }
+.admin-trial-app-table th:nth-child(2) { width: 76px; }
+.admin-trial-app-table th:nth-child(3) { width: 112px; }
+.admin-trial-app-table th:nth-child(4) { width: 140px; }
+.admin-trial-app-table th:nth-child(5) { width: 96px; }
+.admin-trial-app-table th:nth-child(6) { width: 128px; }
+.admin-trial-app-table th:nth-child(7) { width: 150px; }
+.admin-trial-actions { display: inline-flex; align-items: center; gap: 12px; }
+.admin-trial-remain { color: #1f2329; }
+.admin-trial-remain.is-soon { color: #d48806; }
+.admin-trial-remain.is-expired { color: #86909c; }
+
+/* 开通 / 调整试用弹窗 */
+.admin-dialog-trial-open { width: min(560px, 100%); }
+.admin-dialog-trial-open .admin-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.admin-form textarea {
+  padding: 8px 12px; border: 1px solid #e5e6eb; border-radius: 4px;
+  font: inherit; font-size: 13px; color: #1f2329; outline: none; resize: vertical;
+  transition: border-color .15s ease;
+}
+.admin-form textarea:focus { border-color: #1677ff; }
+.admin-trial-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-trial-quick span { color: #86909c; font-size: 12.5px; }
+.admin-trial-quick button {
+  min-width: 52px; min-height: 28px; padding: 0 10px; border: 1px solid #e5e6eb; border-radius: 4px;
+  background: #fff; color: #4e5969; font: inherit; font-size: 12px; cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.admin-trial-quick button:hover { border-color: #1677ff; color: #1677ff; background: #f2f8ff; }
+/* 产业链已确定时（从申请开通 / 调整期限）只读展示名称，不提供下拉选择 */
+.admin-form-static { display: grid; gap: 6px; font-size: 12.5px; color: #4e5969; }
+.admin-form-static > b {
+  display: flex; align-items: center; min-height: 34px; padding: 0 12px;
+  border: 1px solid #e5e6eb; border-radius: 4px; background: #f7f8fa;
+  color: #1f2329; font-size: 13px; font-weight: 500;
+}
+/* 弹窗内 label / div 有 display 声明，需要显式规则让 hidden 生效 */
+#trialOpenDialogLayer .admin-form > label[hidden],
+.admin-form-static[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #trialDialogLayer .admin-dialog { animation: none; } }
+@media (max-width: 680px) {
+  #trialDialogLayer .admin-dialog-head, #trialDialogLayer .admin-dialog-sub, #trialDialogLayer .admin-dialog-foot { padding-right: 16px; padding-left: 16px; }
+  .admin-trial-body { padding-right: 16px; padding-left: 16px; }
+  .admin-trial-apply-info { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .admin-dialog-trial-open .admin-form-row { grid-template-columns: 1fr; }
 }

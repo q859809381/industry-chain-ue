@@ -525,6 +525,9 @@ h1, h2, h3, p { margin: 0; }
 .workbench-tab.active { border-bottom-color: var(--blue); background: #f1f7ff; color: var(--blue); }
 .workbench-tab .tab-index { color: #9eafbc; font-family: Consolas, monospace; font-size: 10px; }
 .workbench-tab.active .tab-index { color: var(--blue); }
+/* 角色未开放该页签：置灰并禁用点击 */
+.workbench-tab.is-locked-by-role { opacity: .45; cursor: not-allowed; }
+.workbench-tab.is-locked-by-role:hover { background: transparent; color: #8295a4; }
 .workbench-tab b, .workbench-tab small { display: block; }
 .workbench-tab b { font-size: 12px; font-weight: 600; }
 .workbench-tab small { margin-top: 3px; color: #9aaab5; font-size: 9px; }
@@ -760,6 +763,10 @@ html, body { overflow-x: hidden; }
 .distribution-highlight span { font-size: 11px; }
 .region-filter-box { min-width: 148px; height: 32px; padding: 0 8px; }
 .region-filter-box select { max-width: 160px; color: #2a4b64; font-size: 12px; }
+/* 角色未开放产业分析操作权限：筛选入口置灰，统计结果仍可查看 */
+.region-filter-box.is-locked-by-role { opacity: .5; }
+.region-filter-box.is-locked-by-role select { cursor: not-allowed; }
+.company-filter-bar.is-locked-by-role { opacity: .5; pointer-events: none; }
 .distribution-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(245px, .55fr); gap: 17px; align-items: start; margin-top: 15px; }
 .china-map-visual { height: 338px; margin-top: 0; background: #fafdff; }
 .china-map-base { opacity: .88; }
@@ -2676,3 +2683,190 @@ body.picker-mode #graphView .site-footer { display: none; }
 /* 右下角咨询浮窗：企业清单抽屉打开时压到抽屉下一层（抽屉遮罩 z-index:30）；图谱全屏时隐藏 */
 body.drawer-open .side-widget { z-index: 29; }
 body.fullscreen-open .side-widget { display: none; }
+
+/* ===== 申请试用页 ===== */
+.trial-apply-view.active { overflow: hidden; }
+.trial-apply-wrap { flex: 1 1 auto; min-height: 0; display: flex; overflow-y: auto; padding: 6px 24px 24px; }
+.trial-apply-card {
+  width: 100%; min-height: 570px; display: grid;
+  grid-template-columns: minmax(280px, .9fr) minmax(420px, 1.1fr);
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.trial-apply-art {
+  position: relative; display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(145deg, #f7faff 0%, #e9f1ff 100%);
+}
+.trial-apply-art::after {
+  content: ''; position: absolute; width: 72%; aspect-ratio: 1;
+  border: 1px solid rgba(36,120,229,.10); border-radius: 50%;
+}
+.trial-apply-art svg { position: relative; z-index: 1; width: min(94%, 520px); height: auto; }
+.trial-apply-content { display: flex; flex-direction: column; padding: 44px 46px 32px; min-width: 0; }
+.trial-apply-kicker { color: var(--blue); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+.trial-apply-content h1 { margin: 9px 0 6px; color: var(--ink); font-size: 23px; line-height: 1.35; }
+.trial-apply-sub { margin: 0 0 26px; color: var(--muted); font-size: 13px; }
+.trial-apply-form { display: grid; gap: 16px; }
+.trial-apply-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.trial-apply-form label { display: grid; gap: 7px; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.trial-apply-form label em { color: #f53f3f; font-style: normal; }
+.trial-apply-form input, .trial-apply-form textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 13px; outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.trial-apply-form input::placeholder, .trial-apply-form textarea::placeholder { color: var(--muted-light); font-weight: 400; }
+.trial-apply-form input:focus, .trial-apply-form textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(36,120,229,.10); }
+.trial-apply-form textarea { min-height: 96px; resize: vertical; }
+/* 申请试用 · 产业链多选 */
+.trial-apply-field { display: grid; gap: 7px; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.trial-apply-field em { color: #f53f3f; font-style: normal; }
+.trial-chain-select { position: relative; }
+.trial-chain-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  min-height: 38px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: #fff; color: var(--muted-light); font: inherit; font-size: 13px; font-weight: 400;
+  text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.trial-chain-trigger:hover { border-color: var(--blue); }
+.trial-chain-trigger.is-open { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(36,120,229,.10); }
+.trial-chain-trigger .trial-chain-caret { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: #8aa0b2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
+.trial-chain-trigger.is-open .trial-chain-caret { transform: rotate(180deg); }
+.trial-chain-trigger.has-value { color: var(--ink); }
+.trial-chain-panel {
+  position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: 30;
+  border: 1px solid var(--line-strong); border-radius: 8px; background: #fff;
+  box-shadow: 0 12px 32px rgba(16,34,51,.16); overflow: hidden;
+}
+.trial-chain-panel[hidden] { display: none; }
+.trial-chain-select.is-dropup .trial-chain-panel { top: auto; bottom: calc(100% + 5px); }
+.trial-chain-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 13px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 12px; font-weight: 600; }
+.trial-chain-quota { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.trial-chain-quota.is-full { color: var(--blue); }
+.trial-chain-search { position: relative; padding: 8px 10px 6px; border-bottom: 1px solid var(--line); }
+.trial-chain-search input {
+  width: 100%; height: 32px; padding: 0 32px 0 11px; border: 1px solid var(--line-strong); border-radius: 5px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 12px; outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.trial-chain-search input::placeholder { color: var(--muted-light); }
+.trial-chain-search input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(36,120,229,.10); }
+.trial-chain-search svg { position: absolute; right: 20px; top: 50%; transform: translateY(-30%); width: 15px; height: 15px; fill: none; stroke: #9aabba; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.trial-chain-cascade { display: flex; height: 244px; }
+.trial-chain-cascade.is-searching .trial-chain-cats { display: none; }
+.trial-chain-cascade.is-searching .trial-chain-items { border-left: 0; }
+.trial-chain-cats { flex: 0 0 144px; width: 144px; padding: 6px 0; border-right: 1px solid var(--line); background: #f7f9fc; overflow-y: auto; }
+.trial-chain-cat-group { padding: 9px 10px 3px; color: #9aabba; font-size: 10.5px; font-weight: 600; }
+.trial-chain-cat { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.trial-chain-empty { margin: 0; padding: 24px 8px; color: var(--muted-light); font-size: 12px; text-align: center; }
+.trial-chain-cat:hover { background: #eef3fa; }
+.trial-chain-cat.is-active { background: #eaf3ff; color: var(--blue); font-weight: 600; }
+.trial-chain-cat-arrow { width: 12px; height: 12px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.trial-chain-cat.is-active .trial-chain-cat-arrow { opacity: 1; }
+.trial-chain-items { flex: 1; min-width: 0; padding: 6px 10px; overflow-y: auto; }
+.trial-chain-group-title { padding: 4px 4px 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.trial-chain-group-items { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.trial-apply-form .trial-chain-option { display: flex; flex-direction: row; align-items: center; gap: 7px; padding: 6px 6px; border-radius: 5px; font-size: 12px; font-weight: 500; cursor: pointer; }
+.trial-chain-option:hover { background: #f3f7fd; }
+.trial-chain-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.trial-chain-box { display: grid; place-items: center; width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #c4d0dc; border-radius: 3px; background: #fff; transition: border-color .15s ease, background .15s ease; }
+.trial-chain-box svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.trial-chain-option input:checked + .trial-chain-box { border-color: var(--blue); background: var(--blue); }
+.trial-chain-option input:checked + .trial-chain-box svg { opacity: 1; }
+.trial-chain-name { color: var(--ink); }
+.trial-chain-flag { margin-left: auto; color: #98a8b8; font-size: 10.5px; font-weight: 400; }
+.trial-chain-option.is-disabled { color: #aab6c2; cursor: not-allowed; }
+.trial-chain-option.is-disabled:hover { background: none; }
+.trial-chain-option.is-disabled .trial-chain-name { color: #aab6c2; }
+.trial-chain-option.is-disabled .trial-chain-box { background: #f2f5f8; border-color: #dfe6ed; }
+.trial-chain-hint { margin: -4px 0 0; color: var(--muted-light); font-size: 11px; font-weight: 400; }
+.trial-chain-selected { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
+.trial-chain-selected:empty { display: none; }
+.trial-chain-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px; background: #eaf3ff; color: var(--blue); font-size: 11.5px; font-weight: 600; }
+.trial-chain-chip button { border: 0; background: none; padding: 0 0 0 1px; color: var(--blue); font-size: 14px; line-height: 1; cursor: pointer; }
+.trial-chain-chip button:hover { color: #f53f3f; }
+.trial-apply-error { margin: -6px 0 0; color: #f53f3f; font-size: 12px; }
+.trial-apply-submit {
+  justify-self: start; min-width: 122px; height: 38px; margin-top: 2px;
+  border: 0; border-radius: 6px; background: var(--blue); color: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .15s ease;
+}
+.trial-apply-submit:hover { background: #1a68cc; }
+.trial-apply-contact { margin-top: auto; padding-top: 26px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.trial-apply-contact p { margin: 0; }
+.trial-apply-contact a { color: var(--blue); text-decoration: none; }
+.trial-apply-contact i { display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: var(--line-strong); vertical-align: -1px; }
+@media (max-width: 1100px) {
+  .trial-apply-card { grid-template-columns: 1fr; }
+  .trial-apply-art { min-height: 180px; }
+  .trial-apply-art svg { width: auto; height: 180px; max-width: 70%; }
+  .trial-apply-content { padding: 30px 28px 26px; }
+}
+@media (max-width: 680px) {
+  .trial-apply-wrap { padding: 6px 12px 18px; }
+  .trial-apply-row { grid-template-columns: 1fr; }
+  .trial-apply-content { padding: 24px 20px; }
+}
+
+/* ---------- 企业清单可见条数限制遮罩（前台角色权限） ----------
+   超出角色允许条数的企业不渲染，剩余区域用遮罩盖住并引导开通正式服务 */
+.list-limit-mask {
+  position: relative;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px dashed #c9dceb;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f7fbfe 0%, #eef6fc 100%);
+}
+.list-limit-mask::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: linear-gradient(#e7f0f7 1px, transparent 1px), linear-gradient(90deg, #e7f0f7 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: .55;
+}
+.list-limit-mask-inner {
+  position: relative;
+  z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px;
+  padding: 28px 24px 26px;
+  text-align: center;
+}
+.list-limit-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: #e6f1fb;
+  color: var(--blue);
+}
+.list-limit-icon .ui-icon { width: 20px; height: 20px; }
+.list-limit-mask-inner strong { font-size: 15px; color: #1f3340; }
+.list-limit-mask-inner p {
+  max-width: 520px;
+  margin: 0;
+  color: #5d7889;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.list-limit-mask-inner p b { color: var(--blue); font-weight: 600; }
+.list-limit-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.list-limit-actions .button { height: 32px; font-size: 12px; }
+.list-limit-actions .button.secondary { border-color: #c9dceb; background: #fff; color: #45677d; }
+.list-limit-actions .button.secondary:hover { border-color: var(--blue); color: var(--blue); }
+.list-limit-mask-inner small { color: #8ea5b4; font-size: 11.5px; }
+/* 侧边抽屉内遮罩高度更紧凑 */
+.node-drawer .list-limit-mask-inner { padding: 22px 16px; }
+/* 清单受限时：表格不再撑满高度，让下方遮罩正常参与布局 */
+.node-drawer .company-list.is-limited .company-table-scroll { height: auto; }
+.node-drawer .company-list.is-limited { display: flex; flex-direction: column; }
+.node-drawer .company-list.is-limited .list-limit-mask { flex: 1 1 auto; display: flex; }
+.node-drawer .company-list.is-limited .list-limit-mask-inner { flex: 1 1 auto; }
+/* 角色未开放筛选：隐藏筛选栏、已选条件与清空筛选入口 */
+.company-filter-bar.is-hidden-by-role,
+[data-filter-chips].is-hidden-by-role,
+.drawer-filter-summary [data-clear-filters].is-hidden-by-role { display: none; }
+/* 抽屉筛选区只剩「显示 N / M 家」计数时收紧留白 */
+.node-drawer .drawer-filters.is-filter-locked { padding-top: 10px; padding-bottom: 10px; }
+.node-drawer .drawer-filters.is-filter-locked .drawer-filter-summary { margin-top: 0; }

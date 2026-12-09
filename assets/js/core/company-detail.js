@@ -1833,6 +1833,11 @@ window.addEventListener("resize", () => syncDetailExpandables());
       return;
     }
     if (type === 'favorite' || type === 'monitor') {
+      // 角色权限：未开放企业操作能力时引导开通
+      if (window.WuduFrontPerms && !window.WuduFrontPerms.has('fg-company-action')) {
+        window.WuduAuth?.openUpgrade('收藏、监控等企业操作需开通正式服务后使用。');
+        return;
+      }
       const label = type === 'favorite' ? '收藏' : '监控';
       const done = action.classList.toggle('is-done');
       action.textContent = done ? `已${label}` : type === 'favorite' ? '立即收藏' : '添加监控';
