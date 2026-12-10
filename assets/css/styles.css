@@ -183,7 +183,8 @@ h1, h2, h3, p { margin: 0; }
 /* 未开通的产业链卡片：弱化展示 */
 .chain-picker-item.locked { opacity: .82; }
 .chain-picker-item.locked:hover { opacity: 1; }
-.picker-item-name { display: block; padding: 22px 10px 18px; overflow: hidden; color: #1e405b; font-size: 18px; font-weight: 700; letter-spacing: .5px; text-overflow: ellipsis; white-space: nowrap; }
+/* 标题上内距统一 28px：给右上角「热门 / 试用 / 限免」标签留位，同时保证有无标签的卡片高度一致 */
+.picker-item-name { display: block; padding: 28px 10px 18px; overflow: hidden; color: #1e405b; font-size: 18px; font-weight: 700; letter-spacing: .5px; text-overflow: ellipsis; white-space: nowrap; }
 .chain-picker-item.selected .picker-item-name { color: var(--blue); }
 /* 六大未来产业热门赛道突出展示：主题蓝柔和突出，不破坏整体色系 */
 .chain-picker-group.future-hot .chain-picker-group-heading { border-left-color: #2c6fb5; }
@@ -194,13 +195,18 @@ h1, h2, h3, p { margin: 0; }
 /* 热门赛道的柔和底色只给已开通的卡片，未开通的保持普通白卡，保证开通状态一目了然 */
 .chain-picker-group.future-hot .chain-picker-item.allowed { position: relative; border-color: #2e7cc0; background: linear-gradient(180deg, #e8f3fe, #ffffff 72%); box-shadow: 0 4px 12px rgba(44,111,181,.14); }
 .chain-picker-group.future-hot .chain-picker-item:hover, .chain-picker-group.future-hot .chain-picker-item.selected { border-color: #5d9bd4; box-shadow: 0 6px 16px rgba(44,111,181,.18); }
-.chain-picker-item .hot-tag { position: absolute; top: 7px; right: 7px; padding: 2px 8px; border-radius: 999px; background: linear-gradient(135deg, #ffb03a, #f4750c); color: #fff; font-size: 9px; font-style: normal; font-weight: 600; letter-spacing: .5px; line-height: 1.7; box-shadow: 0 2px 5px rgba(244,117,12,.25); }
+/* 右上角标位容器：热门 / 试用 / 限免 用 flex 自动排布，最右侧固定为「限免」，
+ * 标签宽度变化（如「试用 6 天」与「试用 15 天」）也不会互相重叠或挤压。 */
+.chain-picker-item .chain-tags { position: absolute; top: 7px; right: 7px; display: flex; flex-direction: row; align-items: center; gap: 4px; max-width: calc(100% - 14px); pointer-events: none; }
+.chain-picker-item .chain-tags em { position: static; flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 9px; font-style: normal; font-weight: 600; letter-spacing: .5px; line-height: 1.7; white-space: nowrap; }
+.chain-picker-item .hot-tag { background: linear-gradient(135deg, #ffb03a, #f4750c); box-shadow: 0 2px 5px rgba(244,117,12,.25); }
 
-/* 限免 + 热门共存：限免占右上角标位，热门并排展示在其左侧 */
-.chain-picker-item .hot-tag:has(+ .free-tag) { right: 48px; }
 /* 限免标识：游客/注册用户可免费查看的产业链卡片，右上角红色胶囊，区别于橙色“热门” */
-.chain-picker-item .free-tag { position: absolute; top: 7px; right: 7px; padding: 2px 8px; border-radius: 999px; background: linear-gradient(135deg, #ff7d52, #e8400f); color: #fff; font-size: 9px; font-style: normal; font-weight: 600; letter-spacing: .5px; line-height: 1.7; box-shadow: 0 2px 5px rgba(232,64,15,.25); }
-.chain-picker-group.future-hot .picker-item-name { padding-top: 27px; }
+.chain-picker-item .free-tag { background: linear-gradient(135deg, #ff7d52, #e8400f); box-shadow: 0 2px 5px rgba(232,64,15,.25); }
+
+/* 试用标识：该链处于试用服务有效期内，右上角蓝色胶囊，与「限免」红色、「热门」橙色区分 */
+.chain-picker-item .trial-tag { background: linear-gradient(135deg, #3ea0f0, #1668d8); box-shadow: 0 2px 5px rgba(22, 104, 216, .25); }
+/* 带右上角标签的卡片：标题上内距已统一为 28px（见 .picker-item-name），无需额外调整 */
 .picker-item-stats { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 6px; border-top: 1px solid #e8f0f6; background: #f6fafd; color: #7c93a4; font-size: 11px; white-space: nowrap; }
 .picker-item-stats b { color: #2c6fb5; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* 检索命中提示：关键词命中的是环节或企业时，在链名下方标注命中数量 */

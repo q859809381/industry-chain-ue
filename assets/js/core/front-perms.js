@@ -71,10 +71,12 @@
   };
 
   let trialChainCache = null;
-  function activeTrialChains() {
-    if (trialChainCache) return trialChainCache;
+  // 生效中的试用服务列表（含 endAt，供「试用剩余 N 天」角标使用）
+  let trialServiceCache = null;
+  function activeTrialServices() {
+    if (trialServiceCache) return trialServiceCache;
     const phone = currentPhone();
-    const names = new Set();
+    const list = [];
     if (phone) {
       const users = readJson(USERS_KEY, {}) || {};
       const record = users[phone] || {};
@@ -87,17 +89,46 @@
         // 仅统计生效中的试用服务（未开始 / 已结束都不算）
         if (Number.isFinite(start) && start > now) return;
         if (Number.isFinite(end) && end <= now) return;
-        names.add(normalizeChain(service.name));
+        list.push(service);
       });
     }
+    trialServiceCache = list;
+    return list;
+  }
+
+  function activeTrialChains() {
+    if (trialChainCache) return trialChainCache;
+    const names = new Set();
+    activeTrialServices().forEach((service) => names.add(normalizeChain(service.name)));
     trialChainCache = names;
     return names;
   }
 
+  /* 该产业链的试用剩余天数：向上取整，最少显示 1 天。
+   * 返回 0 表示当前产业链不在试用有效期内。 */
+  function trialDaysLeft(chainName) {
+    const name = chainName || currentChainName();
+    if (!name) return 0;
+    if (!isTrialChain(name)) return 0;
+    const normalized = normalizeChain(name);
+    const aliases = (TRIAL_ALIAS[name] || []).map(normalizeChain);
+    const service = activeTrialServices().find((item) => {
+      const itemName = normalizeChain(item.name);
+      return itemName === normalized || aliases.includes(itemName);
+    });
+    if (!service) return 0;
+    const remain = new Date(service.endAt).getTime() - Date.now();
+    if (!Number.isFinite(remain) || remain <= 0) return 0;
+    return Math.max(1, Math.ceil(remain / 86400000));
+  }
+
   // 后台改动角色 / 试用服务后（同标签广播或跨标签 storage 事件），清掉试用链缓存
-  document.addEventListener('wudu-perms-change', () => { trialChainCache = null; });
+  document.addEventListener('wudu-perms-change', () => { trialChainCache = null; trialServiceCache = null; });
   window.addEventListener('storage', (event) => {
-    if (!event.key || event.key === USERS_KEY || event.key === ROLES_KEY || event.key === USER_KEY) trialChainCache = null;
+    if (!event.key || event.key === USERS_KEY || event.key === ROLES_KEY || event.key === USER_KEY) {
+      trialChainCache = null;
+      trialServiceCache = null;
+    }
   });
 
   function currentChainName() {
@@ -109,8 +140,8 @@
     return '';
   }
 
-  // 当前产业链是否在「试用服务」作用域内；返回 false 表示该链不受角色配置约束
-  function isRoleScopedChain(chainName) {
+  // 当前产业链是否有「生效中的试用服务」；这是试用用户身份的判定依据
+  function isTrialChain(chainName) {
     const name = chainName || currentChainName();
     if (!name) return false;
     const normalized = normalizeChain(name);
@@ -121,16 +152,37 @@
     return aliases.some((alias) => scoped.has(normalizeChain(alias)));
   }
 
+  // 兼容旧名：作用域判定与试用链判定同一口径
+  const isRoleScopedChain = isTrialChain;
+
   // 角色优先级：用户记录上的 role > 用户列表里的 role
+  // 两者都没有时，若该用户存在生效中的试用服务，则自动视为「试用用户」。
+  // 试用用户是在「注册用户」基础上叠加的更高权限，因此仅对非收费用户自动识别。
+  const TRIAL_ROLE_NAME = '试用用户';
+  let roleAutoDetected = false;
   function currentRoleName() {
+    roleAutoDetected = false;
     const phone = currentPhone();
     if (!phone) return '';
     const user = readJson(USER_KEY, null) || {};
     if (user.role) return String(user.role);
     const users = readJson(USERS_KEY, {}) || {};
     const record = users[phone];
-    return record && record.role ? String(record.role) : '';
+    if (record && record.role) return String(record.role);
+    // 显式角色缺省：有生效中的试用服务 → 试用用户
+    const isPaid = String(user.type || (record && record.type) || '') === 'paid';
+    if (!isPaid && activeTrialChains().size) {
+      roleAutoDetected = true;
+      return TRIAL_ROLE_NAME;
+    }
+    return '';
   }
+
+  // 身份是否为「系统按试用服务自动识别」，而非后台显式分配的角色
+  const isAutoTrialRole = () => {
+    currentRoleName();
+    return roleAutoDetected;
+  };
 
   function currentRole() {
     const name = currentRoleName();
@@ -148,11 +200,19 @@
     const role = currentRole();
     if (!role) return true;
     const perms = Array.isArray(role.perms) ? role.perms : [];
-    // 产业图谱相关权限仅在「已开通试用服务」的产业链上生效（见 isRoleScopedChain）
-    if (perm.indexOf('fg-') === 0 && !isRoleScopedChain()) return true;
+    const isGraphPerm = perm.indexOf('fg-') === 0;
+    /* 自动识别的试用身份只用于「试用链上的图谱权限」。
+     * 该用户原本是注册用户，AI 助手等非图谱能力不应因此被降权，
+     * 非试用链上的图谱也仍按全权限处理。 */
+    if (isAutoTrialRole()) {
+      if (!isGraphPerm) return true;
+      if (!isTrialChain()) return true;
+    }
+    // 产业图谱相关权限仅在「已开通试用服务」的产业链上生效
+    if (isGraphPerm && !isTrialChain()) return true;
     if (perm === 'fg-view') return perms.includes('fg-view');
     // 未开放图谱查看时，图谱相关的细化能力一律不可用
-    if (perm.indexOf('fg-') === 0 && !perms.includes('fg-view')) return false;
+    if (isGraphPerm && !perms.includes('fg-view')) return false;
     return perms.includes(perm);
   }
 
@@ -169,8 +229,10 @@
     if (!currentPhone()) return true;
     const role = currentRole();
     if (!role) return true;
+    // 自动识别的试用身份只约束试用链上的图谱能力
+    if (isAutoTrialRole() && perm.indexOf('fg-') !== 0) return true;
     // 非试用服务覆盖的产业链不受角色配置约束
-    if (!isRoleScopedChain()) return true;
+    if (!isTrialChain()) return true;
     const perms = Array.isArray(role.perms) ? role.perms : [];
     if (!perms.includes('fg-view')) return false;
     const modern = perms.some((item) => SCOPED_LEAVES.includes(item));
@@ -183,7 +245,7 @@
     const role = currentRole();
     if (!role) return 0;
     // 非试用服务覆盖的产业链不受条数限制
-    if (!isRoleScopedChain()) return 0;
+    if (!isTrialChain()) return 0;
     const limits = role.limits || {};
     let raw = limits[key];
     // 历史数据兼容：只有旧的 companyLimit 时，两个清单共用该值
@@ -221,6 +283,12 @@
     has,
     hasScoped,
     isRoleScopedChain,
+    /* 该产业链当前是否处于试用服务有效期内：前台据此把用户当作试用用户，放开完整查看 */
+    isTrialChain,
+    hasTrialAccess: (chainName) => Boolean(currentPhone() && isTrialChain(chainName)),
+    isTrialUser: () => Boolean(currentPhone() && activeTrialChains().size),
+    /* 试用剩余天数（向上取整，最少 1 天）；0 表示不在试用期内 */
+    trialDaysLeft: (chainName) => (currentPhone() ? trialDaysLeft(chainName) : 0),
     activeTrialChains: () => [...activeTrialChains()],
     nodeCompanyLimit,
     listCompanyLimit,

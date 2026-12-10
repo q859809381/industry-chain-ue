@@ -15,9 +15,10 @@
   const PRICE_KEY = 'wudu-admin-chain-price';
   const TRIAL_SEED_VERSION_KEY = 'wudu-admin-trial-seed-version';
   const TRIAL_SEED_VERSION = 'v3-four-states';
-  // 角色默认值重置开关：改动版本号后，刷新后台即把「试用用户」恢复为新的默认权限（产业分析可使用、无操作权限）
+  // 角色默认值重置开关：改动版本号后，刷新后台即把「试用用户」恢复为新的默认权限
+  // v4：试用用户定位为「高于注册用户」，补齐清单筛选/详情/导出与产业分析
   const ROLES_SEED_VERSION_KEY = 'wudu-admin-roles-seed-version';
-  const ROLES_SEED_VERSION = 'v3-analysis-view-on';
+  const ROLES_SEED_VERSION = 'v4-trial-above-registered';
   // 上链企业清单「查看权限」与环节企业清单对齐的一次性修复开关
   const LIST_VIEW_ALIGN_KEY = 'wudu-admin-roles-listview-aligned';
   const LIST_VIEW_ALIGN_VERSION = 'v1-list-view-aligned';
@@ -3834,10 +3835,13 @@
       { role: '运营', scope: 'admin', perms: leavesOfModules('graph-display', 'graph-price', 'home', 'users'), status: '正常', createdAt: '2026-11-05T14:23:10+08:00', updatedAt: '2026-11-13T09:41:52+08:00' },
       { role: '客服', scope: 'admin', perms: leavesOfModules('users'), status: '正常', createdAt: '2026-11-08T11:45:17+08:00', updatedAt: '2026-11-08T11:45:17+08:00' },
       { role: '数据维护', scope: 'admin', perms: leavesOfModules('graph-display', 'graph-price'), status: '正常', createdAt: '2026-11-10T16:30:21+08:00', updatedAt: '2026-11-15T15:07:44+08:00' },
-      // 前台角色：默认仅「试用用户」——完整图谱可收起展开，两个清单均为有限制仅可查看 3 条，产业分析默认可使用但无操作权限
+      // 前台角色：默认仅「试用用户」——完整图谱可收起展开，两个清单均为有限制仅可查看 3 条
+      // 试用用户高于注册用户：开放图谱查看、收展、两个企业清单及其筛选/详情/导出、产业分析
       {
         role: '试用用户', scope: 'front', status: '正常', createdAt: '2026-11-12T10:08:00+08:00', updatedAt: '2026-11-12T10:08:00+08:00', builtin: true,
-        perms: ['fg-view', 'fg-collapse', 'fg-node-companies', 'fg-company-list', 'fg-analysis'],
+        perms: ['fg-view', 'fg-collapse', 'fg-analysis', 'fg-company-list', 'fg-node-companies',
+          'fg-node-filter', 'fg-node-detail', 'fg-node-export',
+          'fg-list-filter', 'fg-list-detail', 'fg-list-export'],
         limits: {
           [NODE_LIMIT_KEY]: FRONT_LIMIT_DEFAULT, [LIST_LIMIT_KEY]: FRONT_LIMIT_DEFAULT,
           nodeLimited: true, nodeUnlimited: false, nodeView: true, nodeAll: false,
@@ -3915,7 +3919,9 @@
       const seedNow = new Date().toISOString();
       roles.push({
         role: '试用用户', scope: 'front', status: '正常', createdAt: seedNow, updatedAt: seedNow, builtin: true,
-        perms: ['fg-view', 'fg-collapse', 'fg-node-companies', 'fg-company-list', 'fg-analysis'],
+        perms: ['fg-view', 'fg-collapse', 'fg-analysis', 'fg-company-list', 'fg-node-companies',
+          'fg-node-filter', 'fg-node-detail', 'fg-node-export',
+          'fg-list-filter', 'fg-list-detail', 'fg-list-export'],
         limits: {
           [NODE_LIMIT_KEY]: FRONT_LIMIT_DEFAULT, [LIST_LIMIT_KEY]: FRONT_LIMIT_DEFAULT,
           nodeLimited: true, nodeUnlimited: false, nodeView: true, nodeAll: false,
@@ -3924,13 +3930,25 @@
       });
       changed = true;
     }
-    // 一次性迁移：默认角色「试用用户」的产业分析改为「可使用 + 无操作权限」
+    /* 一次性迁移：把默认「试用用户」角色补齐为「高于注册用户」的权限。
+     * 试用用户的本意是：注册用户能用的它都能用，另外对已开通试用服务的产业链
+     * 放开完整图谱与企业清单。因此这里只做「补」不做「删」——
+     * 运营人员若已裁剪过某项权限，不会因为这次迁移被重新打开。 */
     if (readJson(ROLES_SEED_VERSION_KEY, '') !== ROLES_SEED_VERSION) {
+      const TRIAL_UPGRADE_PERMS = [
+        'fg-view', 'fg-collapse', 'fg-analysis',
+        'fg-company-list', 'fg-node-companies',
+        'fg-node-filter', 'fg-node-detail', 'fg-node-export',
+        'fg-list-filter', 'fg-list-detail', 'fg-list-export'
+      ];
       roles.forEach((role) => {
         if (roleScope(role) !== 'front' || !role.builtin) return;
-        const perms = (role.perms || []).filter((id) => id !== 'fg-analysis-op');
-        if (!perms.includes('fg-analysis')) perms.push('fg-analysis');
-        if (perms.join('|') !== (role.perms || []).join('|')) { role.perms = perms; changed = true; }
+        const perms = Array.isArray(role.perms) ? role.perms.slice() : [];
+        // 上一版迁移误加的「操作权限」保持移除：产业分析默认可使用但不可操作
+        const cleaned = perms.filter((id) => id !== 'fg-analysis-op');
+        const merged = cleaned.slice();
+        TRIAL_UPGRADE_PERMS.forEach((id) => { if (!merged.includes(id)) merged.push(id); });
+        if (merged.join('|') !== perms.join('|')) { role.perms = merged; changed = true; }
       });
       writeJson(ROLES_SEED_VERSION_KEY, ROLES_SEED_VERSION);
       changed = true;

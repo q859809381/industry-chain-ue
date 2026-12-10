@@ -761,11 +761,16 @@ function chainAllowed(name) {
   return type === 'registered' || type === 'paid';
 }
 
-// 完整查看权限（可展开细分环节、看企业清单/详情、产业分析）：限免链全员完整，其余仅收费用户已开通的链
+// 完整查看权限（可展开细分环节、看企业清单/详情、产业分析）：
+// 限免链全员完整；收费用户看已开通的链；注册用户看「处于试用有效期内的链」。
+// 试用用户是在注册用户基础上的增强身份，因此判定不依赖 getUserType() 是否为 paid。
 function hasFullChainAccess(name) {
   const normalized = normalizeIndustryName(name);
   if (FREE_CHAIN_NAMES.includes(normalized)) return true;
   const type = getUserType();
+  if (type === 'visitor') return false;
+  // 试用服务有效：按试用用户权限放开该链的完整查看
+  if (window.WuduFrontPerms?.hasTrialAccess?.(name)) return true;
   if (type !== 'paid') return false;
   return isServiceChainGranted(name) || getUserPurchasedChains().some((chain) => normalizeIndustryName(chain) === normalized);
 }
@@ -775,13 +780,19 @@ function isChainPreviewMode() {
   return chainSelectionActive && Boolean(getProfile()) && !hasFullChainAccess(currentIndustry);
 }
 
-// 深层信息拦截：预览态下一律弹开通服务窗（chainName 用于进入详情时 currentIndustry 尚未更新的场景）
+// 深层信息拦截：预览态 / 超出试用权限时弹开通服务窗
+// chainName 用于进入详情时 currentIndustry 尚未更新的场景
 function promptChainUpgrade(actionLabel = '查看细分环节、企业清单与产业分析等完整内容', chainName, displayName) {
   // displayName 用于弹窗展示，优先于内部目录名（如个人中心服务名「氢能产业」，图谱目录名为「氢能」）
   const name = displayName || chainName || currentIndustry || '该产业链';
   // 弹窗已打开时不重复弹出/刷新（如进入详情自动提示后又立刻触发其他深层操作）
   if (document.getElementById('upgradeDialogLayer')?.classList.contains('is-open')) return;
-  window.WuduAuth?.openUpgrade(`当前可折叠预览「${name}」产业链图谱，${actionLabel}需开通该产业链后查看。`, chainName || currentIndustry || name);
+  // 已开通试用、但该操作超出试用权限：明确提示是试用范围限制，避免用户误以为完全没开通
+  const trialActive = window.WuduFrontPerms?.hasTrialAccess?.(chainName || currentIndustry);
+  const message = trialActive
+    ? `「${name}」正处于试用期，${actionLabel}超出试用范围，开通正式服务后即可使用。`
+    : `当前可折叠预览「${name}」产业链图谱，${actionLabel}需开通该产业链后查看。`;
+  window.WuduAuth?.openUpgrade(message, chainName || currentIndustry || name);
 }
 
 // 点击未授权的产业链：游客弹登录窗，注册/收费用户弹开通服务窗（按链开通）
@@ -805,11 +816,14 @@ function enterChainDetail(name, displayName) {
   return true;
 }
 
-// 企业清单导出权限：与完整联系方式同一口径——必须「已购买服务」。
-// 依据 PRD 4.2 权限矩阵，游客 / 注册用户的「导出企业清单」均为不可用；
-// 限免链只是免开通，未购买的用户在其中同样不可导出。
+// 企业清单导出权限：需对该链拥有完整服务权益。
+// 注意：这里不能直接复用 canViewFullContact —— 联系方式只对正式开通放开（试用也脱敏），
+// 但试用期内企业清单本身是可导出、可查看的，两者口径不同。
 function canExportCompanyList(chainName) {
-  return canViewFullContact(chainName || currentIndustry);
+  const name = chainName || currentIndustry;
+  // 试用有效期内的链：可导出企业清单
+  if (window.WuduFrontPerms?.hasTrialAccess?.(name)) return true;
+  return getUserType() === 'paid' && hasFullChainAccess(name);
 }
 
 // 角色权限：新叶子优先，拆分前的旧叶子作为历史数据兼容回退
@@ -1662,6 +1676,11 @@ function renderChainCard(entry, selectedIndustry) {
   // 限免标识：集成电路（含半导体与集成电路）对所有用户完整开放，其余链登录后可折叠预览
   const normalizedName = normalizeIndustryName(entry.name);
   const isFreeSample = FREE_CHAIN_NAMES.includes(normalizedName);
+  // 试用标识：该链处于试用服务有效期内时显示「试用 N 天」，与限免标识同占右上角标位
+  const trialDays = window.WuduFrontPerms?.trialDaysLeft?.(entry.name) || 0;
+  const trialTag = trialDays > 0
+    ? `<em class="trial-tag" title="该产业链试用中，剩余 ${trialDays} 天">试用 ${trialDays} 天</em>`
+    : '';
   // 卡片开通状态：仅「可完整查看」的链（限免链 / 收费用户已开通的链）高亮，其余折叠预览或需开通的卡保持普通白卡
   const isAllowed = hasFullChainAccess(entry.name);
   const fmt = (value) => (value === null ? '—' : value.toLocaleString('zh-CN'));
@@ -1675,7 +1694,10 @@ function renderChainCard(entry, selectedIndustry) {
     nodeCount = mock.nodeCount;
     companyCount = mock.companyCount;
   }
-  return `<button class="chain-picker-item ${isSelected ? 'selected' : ''} ${isHotCard ? 'hot' : ''} ${isAllowed ? 'allowed' : 'locked'}" type="button" data-industry="${escapeHtml(entry.name)}" aria-pressed="${isSelected}">${isHotCard ? '<em class="hot-tag">热门</em>' : ''}${isFreeSample ? '<em class="free-tag" title="当前账号可免费查看该产业链图谱">限免</em>' : ''}<strong class="picker-item-name" title="${escapeHtml(entry.name)}">${highlightChainKeyword(entry.name, getSearchText())}</strong><span class="picker-item-stats"><span>细分环节 <b>${fmt(nodeCount)}</b></span><i aria-hidden="true"></i><span>上链企业 <b>${fmt(companyCount)}</b></span></span></button>`;
+  // 右上角标位：多个标签放进同一个容器用 flex 自动排布，标签宽度变化也不会互相挤压
+  const tagHTML = `${isHotCard ? '<em class="hot-tag">热门</em>' : ''}${trialTag}${isFreeSample ? '<em class="free-tag" title="当前账号可免费查看该产业链图谱">限免</em>' : ''}`;
+  const tags = tagHTML ? `<span class="chain-tags">${tagHTML}</span>` : '';
+  return `<button class="chain-picker-item ${isSelected ? 'selected' : ''} ${isHotCard ? 'hot' : ''} ${isAllowed ? 'allowed' : 'locked'}" type="button" data-industry="${escapeHtml(entry.name)}" aria-pressed="${isSelected}">${tags}<strong class="picker-item-name" title="${escapeHtml(entry.name)}">${highlightChainKeyword(entry.name, getSearchText())}</strong><span class="picker-item-stats"><span>细分环节 <b>${fmt(nodeCount)}</b></span><i aria-hidden="true"></i><span>上链企业 <b>${fmt(companyCount)}</b></span></span></button>`;
 }
 
 function renderChainFilterSidebar() {
@@ -2279,10 +2301,10 @@ function renderPopoverTrigger(label, title, items = []) {
 }
 
 /* ===================== 联系方式脱敏 =====================
- * 未购买（无完整查看权限）时电话 / 邮箱脱敏展示：
+ * 无完整查看权限时电话 / 邮箱脱敏展示：
  *   手机号 138****8888（前 3 后 4）、座机 0755-****12（区号 + 后 2 位）、
  *   邮箱 c****@domain.com（首字符 + 域名）。
- * 限免链或已开通该链（hasFullChainAccess）时展示完整值。 */
+ * 仅正式开通该链（收费用户且 hasFullChainAccess）时展示完整值；试用期内同样脱敏。 */
 function maskPhone(value) {
   const text = String(value || '');
   if (!text) return text;
@@ -2307,11 +2329,12 @@ function maskEmail(value) {
   return `${local.slice(0, 1)}${'*'.repeat(Math.max(4, local.length - 1))}${domain}`;
 }
 
-// 完整联系方式可见性：必须「已购买服务」，即收费用户且对当前产业链拥有完整查看权限。
-// 未购买的用户（游客、注册用户）在任何产业链内——包括限免链——一律脱敏展示；
-// 限免链只是免开通，不等于免脱敏。
+// 完整联系方式可见性：只有「正式开通服务」才能看到完整电话与邮箱。
+// 试用期内同样脱敏——试用只是放开图谱查看与企业清单的浏览范围，
+// 联系方式属于服务权益，不对试用开放；限免链也只是免开通，不等于免脱敏。
 function canViewFullContact(chainName) {
-  return getUserType() === 'paid' && hasFullChainAccess(chainName || currentIndustry);
+  const name = chainName || currentIndustry;
+  return getUserType() === 'paid' && hasFullChainAccess(name);
 }
 
 function renderContactCell(values = [], options = {}) {
