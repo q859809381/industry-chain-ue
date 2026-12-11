@@ -1741,6 +1741,30 @@ button { font: inherit; cursor: pointer; }
 /* 抽屉头部用户信息后的整体试用状态标签 */
 .admin-trial-head-badge { margin-left: 10px; }
 
+/* 用户级试用权限角色：给单个用户指定套用的前台角色，
+ * 与「角色管理 · 前台角色」共用同一份角色数据，这里只做选择不做编辑。
+ * 放在用户信息行下方、页签之上，强调它是「整个用户」的设置而非某条服务的设置。
+ * 上下都要留缝：上方是用户信息行的分割线（border-bottom），下方是页签的导航区，
+ * 紧贴会让两条边线视觉上叠在一起，故用 margin 撑开而不是靠 padding。 */
+.admin-trial-role-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 14px 20px 0;
+  padding: 10px 12px;
+  border: 1px solid #eef0f4;
+  border-radius: 4px;
+  background: #fafbfc;
+}
+.admin-trial-role-label { color: #4e5969; font-size: 12.5px; font-weight: 500; }
+.admin-trial-role-label em { margin-left: 3px; color: #ff4d4f; font-style: normal; }
+.admin-trial-role-select { min-width: 150px; max-width: 220px; }
+.admin-trial-role-hint { color: #a9aeb8; font-size: 11.5px; line-height: 1.5; }
+/* 角色与试用身份不匹配时（例如给无试用服务的用户选了角色）用醒目提示，避免运营误以为已生效 */
+.admin-trial-role-hint.is-warn { color: #ff7d00; }
+
 /* 试用服务详情弹窗 */
 .admin-dialog-trial-detail { width: min(560px, 100%); }
 .admin-dialog-trial-detail .admin-od-summary { margin-top: 14px; }

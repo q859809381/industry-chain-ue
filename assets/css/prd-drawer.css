@@ -172,6 +172,9 @@
 .prd-doc .prd-doc-list li::marker { color: #7fa8cc; }
 
 .prd-doc-table-wrap, .prd-doc table.prd-doc-table { max-width: 100%; }
+/* 列数多的表格（如权限表 7 列）在窄抽屉里必然挤：宁可让容器横向滚动，
+ * 也不要把表头掰成「联系方 / 式」这种单字孤行。 */
+.prd-doc-table-wrap { overflow-x: auto; }
 .prd-doc table.prd-doc-table {
   width: 100%;
   margin: 10px 0 14px;
@@ -183,13 +186,19 @@
 }
 .prd-doc table.prd-doc-table th, .prd-doc table.prd-doc-table td {
   border: 1px solid #dce8f0;
-  padding: 7px 10px;
+  padding: 7px;
   text-align: left;
   vertical-align: top;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
+/* 表头整词展示：中文表头不参与「任意位置断行」，宽度不足时由容器横向滚动兜底 */
+.prd-doc table.prd-doc-table th { word-break: keep-all; overflow-wrap: normal; white-space: nowrap; }
 .prd-doc table.prd-doc-table th { background: #eef5fa; color: #1d3a54; font-weight: 600; white-space: normal; }
+/* 首列（用户状态 / 字段名等短标签）给定最小宽度，避免列数多时被挤成逐字竖排；
+ * 双列表格的字段名（如 trialApplications[]）不许在单词中间断行 */
+.prd-doc table.prd-doc-table td:first-child, .prd-doc table.prd-doc-table th:first-child { min-width: 76px; }
+.prd-doc table.prd-doc-table td:first-child { word-break: keep-all; overflow-wrap: normal; min-width: 108px; }
 .prd-doc table.prd-doc-table tr:nth-child(even) td { background: #f8fbfd; }
 
 .prd-doc-empty { padding: 40px 0; text-align: center; color: #8ba0b0; font-size: 12.5px; }

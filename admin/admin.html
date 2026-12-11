@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <title>五度易链 · 运营管理后台</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Cpath d='M8 16 16 7l8 9-8 9-8-9Z' fill='none' stroke='%2353b9ff' stroke-width='2'/%3E%3Cpath d='M16 11v10' stroke='%2326d5c3' stroke-width='2'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="admin.css?v=202612101810" />
+  <link rel="stylesheet" href="admin.css?v=202612111062" />
 </head>
 <body>
   <header class="admin-topbar">
@@ -499,6 +499,11 @@
     <div class="admin-dialog admin-dialog-trial" role="dialog" aria-modal="true">
       <div class="admin-dialog-head"><h3>试用服务管理</h3><button type="button" class="admin-dialog-close" id="trialDialogClose">×</button></div>
       <p class="admin-dialog-sub" id="trialDialogUser">—</p>
+      <div class="admin-trial-role-bar">
+        <span class="admin-trial-role-label">试用权限角色</span>
+        <select class="admin-select admin-trial-role-select" id="trialRoleSelect"></select>
+        <span class="admin-trial-role-hint" id="trialRoleHint">该用户在其试用链上套用此角色的权限配置</span>
+      </div>
       <div class="admin-service-nav admin-trial-nav">
         <div class="admin-service-tabs" role="tablist">
           <button type="button" class="admin-service-tab is-active" data-trial-tab="applications" role="tab" aria-selected="true">试用申请<i class="admin-tab-count" id="trialAppCount">0</i></button>
@@ -862,6 +867,6 @@
   <script src="../assets/js/data/national-industry-data.js?v=202609111520"></script>
   <script src="../assets/js/data/industry-category-data.js?v=202609111520"></script>
   <script src="../assets/js/core/xlsx-export.js?v=202611271005"></script>
-  <script src="admin.js?v=202612100945"></script>
+  <script src="admin.js?v=202612111055"></script>
 </body>
 </html>

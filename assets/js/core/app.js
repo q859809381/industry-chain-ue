@@ -714,7 +714,7 @@ let toastTimer;
 const USER_ACCESS_RULES = {
   visitor: { label: '游客', chain: '半导体与集成电路', chainLabel: '集成电路产业链' },
   registered: { label: '注册用户', chain: null, chainLabel: '全部产业链（折叠预览）' },
-  paid: { label: '收费用户', chain: null, chainLabel: '已开通的产业链' }
+  paid: { label: '付费用户', chain: null, chainLabel: '已开通的产业链' }
 };
 
 // 限免产业链（精确归一化名）：集成电路对所有人完整开放
@@ -762,14 +762,15 @@ function chainAllowed(name) {
 }
 
 // 完整查看权限（可展开细分环节、看企业清单/详情、产业分析）：
-// 限免链全员完整；收费用户看已开通的链；注册用户看「处于试用有效期内的链」。
-// 试用用户是在注册用户基础上的增强身份，因此判定不依赖 getUserType() 是否为 paid。
+// 限免链全员完整；付费用户看已开通的链；试用用户看「试用服务仍在有效期内的链」。
+// 试用用户是在注册用户基础上叠加的临时身份，判定不依赖 getUserType() 是否为 paid；
+// 试用到期后该链自动回到注册用户权限（折叠预览态）。
 function hasFullChainAccess(name) {
   const normalized = normalizeIndustryName(name);
   if (FREE_CHAIN_NAMES.includes(normalized)) return true;
   const type = getUserType();
   if (type === 'visitor') return false;
-  // 试用服务有效：按试用用户权限放开该链的完整查看
+  // 该链处于试用有效期内：按试用用户权限放开完整查看（清单条数与联系方式仍受限）
   if (window.WuduFrontPerms?.hasTrialAccess?.(name)) return true;
   if (type !== 'paid') return false;
   return isServiceChainGranted(name) || getUserPurchasedChains().some((chain) => normalizeIndustryName(chain) === normalized);

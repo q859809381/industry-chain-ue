@@ -1118,6 +1118,71 @@
       panel.classList.toggle('is-active', active);
     });
   }
+  /* ---------- 用户级试用权限角色 ----------
+   * 这里选的是「权限管理 · 角色管理 · 前台角色」里的角色，写入用户记录的 trialRole 字段。
+   * 前台 front-perms.js 解析角色时优先级：USER_KEY.role > record.role > record.trialRole > 自动识别。
+   * 之所以单独开一个字段而不是直接写 record.role：
+   *   record.role 是「该用户整体身份」，会覆盖试用身份的自动识别（付费/试用/注册），
+   *   而试用权限只应作用于「该用户处于试用期的那几条链」，到期后自动失效、不残留。
+   * 因此 trialRole 只在 isTrialChain() 为真的链上生效，其余链仍走原有口径。 */
+  // 内置试用角色名：与 front-perms.js 的 TRIAL_ROLE_NAME 保持一致
+  const TRIAL_ROLE_NAME = '试用用户';
+  /* 归一化：显式存「试用用户」与不存（走默认）在执行上完全等价，
+   * 统一收敛为空，避免同一份配置有两种落库形态、后期对不上。 */
+  const trialRoleValue = (record) => {
+    const value = String((record && record.trialRole) || '');
+    return value === TRIAL_ROLE_NAME ? '' : value;
+  };
+
+  function frontRoles() {
+    return roles.filter((role) => roleScope(role) === 'front' && roleStatus(role) === '正常');
+  }
+
+  function renderTrialRoleSelect(record) {
+    const select = $('#trialRoleSelect');
+    const hint = $('#trialRoleHint');
+    if (!select) return;
+    /* 选项构成：首项是「默认」（值为空，等价于按内置的「试用用户」角色执行），
+     * 其余前台角色逐一列出。内置的「试用用户」不再单独列出——
+     * 它和「默认」执行的是同一份配置，列两遍只会让运营以为两者有区别。 */
+    const list = frontRoles().filter((role) => role.role !== TRIAL_ROLE_NAME);
+    const current = trialRoleValue(record);
+    // 已配置的角色若被停用或删除，仍要回显出来，否则运营看不到「这个用户其实还挂着旧配置」
+    const orphan = current && current !== TRIAL_ROLE_NAME && !list.some((role) => role.role === current) ? current : '';
+    select.innerHTML = [
+      `<option value="">默认（${escapeHtml(TRIAL_ROLE_NAME)}）</option>`,
+      ...list.map((role) => `<option value="${escapeHtml(role.role)}">${escapeHtml(role.role)}</option>`),
+      orphan ? `<option value="${escapeHtml(orphan)}">${escapeHtml(orphan)}（已停用）</option>` : ''
+    ].join('');
+    select.value = list.some((role) => role.role === current) || orphan ? current : '';
+    const effective = select.value;
+    // 没有生效中的试用服务时，角色选了也不会立刻生效，明确告诉运营
+    const hasActive = trialServices(record).some(trialActive);
+    if (hint) {
+      hint.classList.toggle('is-warn', Boolean(effective) && !hasActive);
+      hint.textContent = !effective
+        ? `按内置「${TRIAL_ROLE_NAME}」角色的默认配置执行；该用户在其试用链上应用这份权限`
+        : (orphan
+          ? `「${effective}」已被停用，该用户将按全权限处理，建议改选其它角色`
+          : (hasActive
+            ? `该用户在其试用链上套用「${effective}」的权限配置`
+            : `「${effective}」已保存，但该用户当前没有生效中的试用服务，开通试用后才会生效`));
+    }
+  }
+
+  function saveTrialRole(name) {
+    const record = users[trialPhone];
+    if (!record) return;
+    const next = String(name || '');
+    const prev = trialRoleValue(record);
+    if (next === prev) return;
+    if (next) record.trialRole = next;
+    else delete record.trialRole;
+    saveUsers();
+    renderTrialRoleSelect(record);
+    toast(next ? `试用权限角色已设为「${next}」` : '已恢复为默认试用角色');
+  }
+
   function renderTrialDialog() {
     const record = users[trialPhone] || {};
     const apps = trialApps(record);
@@ -1126,6 +1191,7 @@
     $('#trialDialogUser').innerHTML = `用户：${escapeHtml(trialPhone)}${record.username ? `（${escapeHtml(record.username)}）` : ''}<span class="admin-badge trial-${state} admin-trial-head-badge">${TRIAL_STATE_TEXT[state]}</span>`;
     $('#trialAppCount').textContent = String(apps.length);
     $('#trialServiceCount').textContent = String(services.length);
+    renderTrialRoleSelect(record);
 
     // 申请按批次分组：同一时间提交的 N 条产业链需求合并为一张卡片
     const batches = [];
@@ -1370,6 +1436,8 @@
   }
 
   $$('[data-trial-tab]', trialLayer).forEach((button) => button.addEventListener('click', () => setTrialTab(button.dataset.trialTab)));
+  // 用户级试用权限角色：选择即保存（切换后立即生效，无需再点保存）
+  $('#trialRoleSelect')?.addEventListener('change', (event) => saveTrialRole(event.target.value));
   $('#trialDialogClose').addEventListener('click', closeTrialDialog);
   $('#trialDialogOk').addEventListener('click', closeTrialDialog);
   trialLayer.addEventListener('click', (event) => { if (event.target === trialLayer) closeTrialDialog(); });

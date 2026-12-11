@@ -75,7 +75,7 @@
       '<div class="account-dialog-header"><div><h2 id="upgradeDialogTitle">开通服务</h2></div><button type="button" class="dialog-close" data-upgrade-close aria-label="关闭">×</button></div>',
       '<p class="dialog-description" id="upgradeDialogMessage"></p>',
       '<div class="upgrade-benefit-list">',
-      '<span>收费用户专属权益</span>',
+      '<span>付费用户专属权益</span>',
       '<ul><li id="upgradePriceBenefit">按产业链开通：开通哪条看哪条</li><li>开通后可查看该产业链完整图谱，含各环节细分情况</li><li>可查看 / 下载上链企业清单，查看上链企业详情</li></ul>',
       '</div>',
       '<div class="upgrade-actions"><button type="button" class="upgrade-secondary-button" id="upgradeContactButton">联系客服</button><button type="button" class="auth-primary-button upgrade-primary-button" id="upgradeBuyButton">开通服务</button></div>',
@@ -1264,9 +1264,27 @@
       document.dispatchEvent(new CustomEvent('wudu-auth-change', { detail: { phone: null, type: 'visitor' } }));
     }
 
+    /* 身份层级标签：注册用户 < 试用用户 < 付费用户，取用户历史最高档，
+     * 该档服务已全部过期时文案带「（已过期）」。标签只用于展示，
+     * 权限仍由 front-perms.js 按「当前是否生效」判定（试用到期即回退权限）。 */
+    function identityInfo() {
+      const perms = window.WuduFrontPerms;
+      if (!getUser()) return { text: '游客', inline: '游客', level: 0, expired: false };
+      if (perms && typeof perms.identityLabel === 'function') {
+        const info = perms.identityLabel();
+        return { text: info.text, inline: info.inline || info.text, level: info.level, expired: info.expired };
+      }
+      const label = getUserType() === 'paid' ? '付费用户' : '注册用户';
+      return { text: label, inline: label, level: getUserType() === 'paid' ? 3 : 1, expired: false };
+    }
+
     function updateAuthUi() {
       const user = getUser();
-      const typeLabel = user ? (user.type === 'paid' ? '收费会员' : '注册用户') : '游客';
+      // 登录 / 开通 / 退出的调用顺序是「先 updateAuthUi 再派发事件」，
+      // 这里主动清一次缓存，避免读到上一次身份的旧值
+      window.WuduFrontPerms?.invalidate?.();
+      const identity = identityInfo();
+      const typeLabel = identity.text;
       document.getElementById('menuAccount').textContent = user ? user.phone : '未登录';
       document.getElementById('menuUserType').textContent = user ? typeLabel : '游客 — 登录后可查看更多';
       document.getElementById('menuAvatar').textContent = user ? user.phone.slice(-4) : 'W';
@@ -1275,10 +1293,12 @@
       document.getElementById('menuAdminItem').hidden = !user || !user.admin;
       if (avatarButton) {
         // 未登录显示「登录/注册」胶囊按钮，登录后恢复圆形头像徽标
-        avatarButton.textContent = user ? (user.type === 'paid' ? 'V' : '会') : '登录/注册';
+        // 徽标按层级区分：付费 V / 试用 试 / 注册 会
+        const badge = identity.level >= 3 ? 'V' : (identity.level === 2 ? '试' : '会');
+        avatarButton.textContent = user ? badge : '登录/注册';
         avatarButton.classList.toggle('login-pill', !user);
-        avatarButton.title = user ? `${user.phone}（${typeLabel}）` : '点击登录/注册';
-        avatarButton.setAttribute('aria-label', user ? `当前用户：${user.phone}（${typeLabel}）` : '点击登录/注册');
+        avatarButton.title = user ? `${user.phone}　${identity.inline}` : '点击登录/注册';
+        avatarButton.setAttribute('aria-label', user ? `当前用户：${user.phone}，${identity.text}` : '点击登录/注册');
       }
     }
 

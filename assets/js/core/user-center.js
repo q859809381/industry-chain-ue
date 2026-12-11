@@ -82,8 +82,24 @@
     return String(phone || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
   }
 
+  /* 身份层级标签：注册用户 < 试用用户 < 付费用户，取用户历史最高档；
+   * 该档服务已全部过期时文案带「（已过期）」。标签只用于展示，
+   * 访问权限仍按「当前是否生效」判定（试用到期即回退为注册用户权限）。 */
+  function identityInfo(user) {
+    if (!user) return { text: '游客', kind: 'is-muted', level: 0, expired: false };
+    const perms = window.WuduFrontPerms;
+    if (perms && typeof perms.identityLabel === 'function') {
+      const info = perms.identityLabel();
+      return { text: info.text, kind: info.kind, level: info.level, expired: info.expired };
+    }
+    // 兜底：权限模块未加载时保持旧口径
+    return user.type === 'paid'
+      ? { text: '付费用户', kind: 'is-paid', level: 3, expired: false }
+      : { text: '注册用户', kind: 'is-info', level: 1, expired: false };
+  }
+
   function typeLabel(user) {
-    return user && user.type === 'paid' ? '收费会员' : '注册用户';
+    return identityInfo(user).text;
   }
 
   function pad(number) {
@@ -608,6 +624,8 @@
   function refreshIdentity() {
     const user = currentUser();
     if (!user) return;
+    // 身份标签依赖试用服务 / 已开通链，读之前清一次缓存，避免续费或开通后标签不更新
+    window.WuduFrontPerms?.invalidate?.();
     const profile = userProfile(user.phone);
     const masked = maskPhone(user.phone);
     const initial = profile.username ? profile.username.slice(0, 1).toUpperCase() : user.phone.slice(-4);
@@ -782,6 +800,8 @@
     if (!user) return;
     const profile = userProfile(user.phone);
     const hasPassword = Boolean(profile.password);
+    window.WuduFrontPerms?.invalidate?.();
+    const identity = identityInfo(user);
     const username = profile.username || '';
     const registered = profile.createdAt ? fmtTime(profile.createdAt).slice(0, 10) : '—';
     const rows = [
@@ -819,7 +839,7 @@
       `<span class="uc-account-avatar">${esc(username ? username.slice(0, 1).toUpperCase() : user.phone.slice(-4))}</span>`,
       '<div class="uc-account-info">',
       `<strong>${esc(username || maskPhone(user.phone))}</strong>`,
-      `<div class="uc-account-tags">${tag(typeLabel(user), user.type === 'paid' ? 'is-paid' : 'is-info')}${tag(hasPassword ? '已设置密码' : '未设置密码', hasPassword ? 'is-muted' : 'is-pending')}</div>`,
+      `<div class="uc-account-tags">${tag(identity.text, identity.kind)}${tag(hasPassword ? '已设置密码' : '未设置密码', hasPassword ? 'is-muted' : 'is-pending')}</div>`,
       '</div>',
       // 绑定手机号 / 注册时间靠右成列，横向铺满卡片，避免右侧半张留白
       '<div class="uc-account-side">',

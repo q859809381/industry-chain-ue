@@ -424,6 +424,13 @@
   color: #7d8d9c;
 }
 
+/* 身份标签 · 已过期：服务期限到了但身份等级保留，用红系与「已过期服务」同一色系，
+ * 不用灰色，避免被误读成「账号被禁用」 */
+.uc-tag.is-expired {
+  background: #fdeeec;
+  color: #c9584c;
+}
+
 .uc-link {
   padding: 0;
   border: 0;
