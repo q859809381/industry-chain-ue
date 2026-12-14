@@ -45,7 +45,9 @@
     ruleEditing: false,
     ruleNodeId: '',
     drawerVisibleCompanies: [],
-    treeAction: null
+    treeAction: null,
+    // 已被用户取消「单独上链」的分组路径集合（元素为节点路径的 JSON 字符串）
+    soloOff: new Set()
   };
 
   const STEP_LABELS = {
@@ -596,8 +598,11 @@
         const key = `${scope}-${level}:${path.join(':')}`;
         const collapsed = readTreeCollapsed(key);
         if (entry.children.size) {
+          // 与编辑态层级树保持一致：分组自身开了「单独上链」时，名称前要带上它自己的 N00x 编号
+          const solo = soloChainRecordFor(path, nodes);
+          const soloId = solo ? `<span class="ac-node-id">${escapeHtml(solo.id)}</span>` : '';
           const title = level === 2 ? `<b>${escapeHtml(name)}</b>` : `<span>${escapeHtml(name)}</span>`;
-          html += `<div class="ac-task-tree-row">${roCaret(key, collapsed)}${title}</div>`;
+          html += `<div class="ac-task-tree-row">${roCaret(key, collapsed)}${soloId}${title}</div>`;
         } else {
           entry.leaves.forEach((node) => {
             html += `<div class="ac-task-tree-row leaf"><span class="ac-task-tree-caret placeholder"></span><span class="ac-node-id">${escapeHtml(node.id)}</span><span>${escapeHtml(nodeDisplayName(node) || '未命名节点')}</span></div>`;
@@ -930,6 +935,8 @@
       reportTime: state.reportTime,
       sources: state.sources,
       nodes: state.nodes,
+      // 「已取消单独上链」的分组路径随快照保存，否则重新打开任务时这些分组会被默认上链补回来
+      soloOff: [...soloOffSet()],
       graphVersion: state.graphVersion,
       messages: $$('.ac-msg', $('#acChatMessages')).map((el) => ({ role: el.classList.contains('user') ? 'user' : 'model', text: el.textContent }))
     }));
@@ -981,6 +988,9 @@
     state.reportTime = snapshot.reportTime || task.time || '';
     state.sources = snapshot.sources || makeSources(state.chain, state.requirement, state.reportVersion);
     state.nodes = (snapshot.nodes || makeNodes(state.chain)).map((node) => normalizeNode({ ...node }));
+    // 兼容上一版快照：那时「取消单独上链」是在节点上落 soloChain:false 空壳记录，这里转成路径集合
+    state.soloOff = new Set(Array.isArray(snapshot.soloOff) ? snapshot.soloOff : []);
+    state.nodes.filter((node) => node.soloChain === false).forEach((node) => state.soloOff.add(soloKey(nodePathParts(node))));
     renumberNodes();
     state.graphVersion = snapshot.graphVersion || 1;
     clearDirty();
@@ -1017,6 +1027,8 @@
     state.sources = makeSources(chain, state.requirement, 1, [], state.personalFiles);
     state.graphVersion = 0;
     state.nodes = makeNodes(chain);
+    state.soloOff = new Set();
+    renumberNodes();
     const task = {
       id: `RW-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(Math.random() * 9000 + 1000)}`,
       name: chain,
@@ -1070,17 +1082,82 @@
     }, 2400);
   }
 
+  /* 「单独上链」的口径：
+   *   除产业链名称（根节点）外，所有环节默认都单独上链——分组节点自身也算一个环节、占一个编号、进节点表与导出。
+   *   用户可以对「非末端」的分组取消勾选，取消后它只作层级容器，不占编号、不进节点表。
+   *   末级环节永远上链，不可取消。
+   * 落库方式：state.nodes 里只放真正上链的节点（末级 + 分组自身记录），节点表/导出/计数天然正确；
+   * 被取消的分组路径单独记在 state.soloOff，否则每次重算都会被「默认上链」补回来。 */
+
+  const soloKey = (parts) => JSON.stringify(parts || []);
+  const soloOffSet = () => (state.soloOff || (state.soloOff = new Set()));
+
+  // 该分组路径是否已被用户取消单独上链
+  function isSoloChainOff(prefix) {
+    return Boolean(prefix && prefix.length) && soloOffSet().has(soloKey(prefix));
+  }
+
+  // 路径是否仍有其他节点挂在其下（即是分组）
+  function pathHasChildren(parts, allParts = state.nodes.map((node) => nodePathParts(node))) {
+    return allParts.some((other) => other.length > parts.length && parts.every((value, index) => other[index] === value));
+  }
+
+  // 某分组路径的自身记录（分组没有稳定 ID，只能按完整路径找）
+  // list 用于只读树这类「不在 state.nodes 里的节点快照」场景
+  function soloChainRecordFor(prefix, list = state.nodes) {
+    if (!prefix || !prefix.length) return null;
+    const key = soloKey(prefix);
+    return (list || []).find((node) => soloKey(nodePathParts(node)) === key) || null;
+  }
+
+  // 某分组当前是否开启了单独上链（默认开启，仅被用户显式取消时才算关闭）
+  function isSoloChainOn(prefix) {
+    return Boolean(prefix && prefix.length) && !isSoloChainOff(prefix);
+  }
+
   function renumberNodes() {
-    // 仅末级环节参与上链与编号；已转为分组的历史记录统一清理，避免编号断号。
-    // 删除最后一个子节点时再由父级保底逻辑重建该末级环节。
+    // 1. 先按当前层级结构重建「分组自身记录」：所有仍有子节点的路径，未取消的都要有一条自己的记录
     const paths = state.nodes.map((node) => nodePathParts(node));
-    state.nodes = state.nodes.filter((node, index) => {
-      const parts = paths[index];
-      return !paths.some((other) => other.length > parts.length && parts.every((value, partIndex) => other[partIndex] === value));
-    });
-    // 按层级树的先序顺序为末级环节连续编号，与表格/导出一致。
-    const tree = new Map();
+    const groupPaths = new Set();
     paths.forEach((parts) => {
+      for (let i = 1; i < parts.length; i += 1) groupPaths.add(soloKey(parts.slice(0, i)));
+    });
+    // 2. 清掉失效记录：既不是末级、也不是「仍存在的未取消分组」的，一律移除，避免留下已消失或已取消的残留
+    state.nodes = state.nodes.filter((node) => {
+      const parts = nodePathParts(node);
+      if (!pathHasChildren(parts, paths)) return true;          // 末级节点：保留
+      return groupPaths.has(soloKey(parts)) && !isSoloChainOff(parts); // 分组自身记录：仍存在且未取消才保留
+    });
+    // 3. 为未取消的分组补齐自身记录
+    groupPaths.forEach((groupKey) => {
+      const groupPath = JSON.parse(groupKey);
+      if (isSoloChainOff(groupPath)) return;
+      const existing = soloChainRecordFor(groupPath);
+      if (existing) { existing.soloChain = true; return; }
+      state.nodes.push(ensureLeafLevel({
+        id: '',
+        l1: state.chain || '产业链',
+        l2: groupPath[0] || '',
+        l3: groupPath[1] || '',
+        l4: groupPath[2] || '',
+        l5: groupPath[3] || '',
+        l6: groupPath[4] || '',
+        name: groupPath[groupPath.length - 1] || '',
+        type: 'hardware',
+        definition: '', include: '', exclude: '', sibling: '', identify: '', anchor: '',
+        soloChain: true
+      }));
+    });
+    // 4. 清理已不存在的取消项（分组被删/改名后不再保留）
+    soloOffSet().forEach((key) => {
+      const parts = JSON.parse(key);
+      const stillGroup = groupPaths.has(key);
+      if (!stillGroup) soloOffSet().delete(key);
+    });
+    // 5. 按层级树的先序顺序编号：分组自身记录排在其子节点之前，与树里的视觉顺序一致
+    const tree = new Map();
+    state.nodes.forEach((node) => {
+      const parts = nodePathParts(node);
       let cursor = tree;
       parts.forEach((part) => {
         if (!cursor.has(part)) cursor.set(part, new Map());
@@ -1090,11 +1167,11 @@
     const order = new Map();
     const walkOrder = (map, parent) => map.forEach((children, name) => {
       const path = [...parent, name];
-      order.set(JSON.stringify(path), order.size);
+      order.set(soloKey(path), order.size);
       walkOrder(children, path);
     });
     walkOrder(tree, []);
-    state.nodes.sort((a, b) => (order.get(JSON.stringify(nodePathParts(a))) ?? 0) - (order.get(JSON.stringify(nodePathParts(b))) ?? 0));
+    state.nodes.sort((a, b) => (order.get(soloKey(nodePathParts(a))) ?? 0) - (order.get(soloKey(nodePathParts(b))) ?? 0));
     state.nodes.forEach((node, index) => {
       node.id = `N${String(index + 1).padStart(3, '0')}`;
       ensureLeafLevel(node);
@@ -1227,6 +1304,7 @@
     // 路径展示到当前节点（即新子节点的父路径），比原来的父级路径再增加一级
     $('#acTreeActionPath').textContent = treeFullPath(source);
     $('#acTreeActionName').value = isAdd ? '' : treeActionName(source);
+    syncSoloChainField(isAdd, level, source);
     $('#acTreeActionConfirm').textContent = isAdd ? '添加' : '保存';
     openModal('#acTreeActionModal');
     $('#acTreeActionName').focus();
@@ -1277,6 +1355,61 @@
     });
   }
 
+  // 改名/移动后，把「已取消单独上链」集合里以旧路径开头的键整体改到新路径
+  function remapSoloOff(oldPath, newPath) {
+    if (!oldPath || !oldPath.length) return;
+    const set = soloOffSet();
+    [...set].forEach((key) => {
+      const parts = JSON.parse(key);
+      if (parts.length < oldPath.length) return;
+      if (!oldPath.every((value, index) => parts[index] === value)) return;
+      set.delete(key);
+      set.add(soloKey([...newPath, ...parts.slice(oldPath.length)]));
+    });
+  }
+
+  /* 「单独上链」勾选项的显示规则：
+   *   除产业链名称（根节点）外一律默认勾选。
+   *   - 添加子节点 / 编辑末级节点：末级环节必然上链，勾选并禁用；
+   *   - 编辑分组节点：默认勾选、可自由取消，取消后该分组只作层级容器、不占编号。 */
+  function syncSoloChainField(isAdd, level, source) {
+    const wrap = $('#acTreeSoloWrap');
+    const box = $('#acTreeSoloChain');
+    const hint = $('#acTreeSoloHint');
+    if (!wrap || !box || !hint) return;
+    const isGroup = !isAdd && state.nodes.some((node) => {
+      const parts = nodePathParts(node);
+      const prefix = source.path || [];
+      return parts.length > prefix.length && prefix.every((value, index) => parts[index] === value);
+    });
+    if (isAdd || !isGroup) {
+      wrap.hidden = false;
+      wrap.classList.add('is-locked');
+      box.checked = true;
+      box.disabled = true;
+      box.dataset.locked = '1';
+      hint.textContent = '末端环节默认上链，不可取消';
+      return;
+    }
+    wrap.hidden = false;
+    wrap.classList.remove('is-locked');
+    box.disabled = false;
+    delete box.dataset.locked;
+    box.checked = isSoloChainOn(source.path || []);
+    hint.textContent = '该分组自身作为一个环节参与编号与导出，取消后仅作为层级分类';
+  }
+
+  // 分组节点的「单独上链」勾选变更：勾上移出取消集合，取消则把该分组路径记入取消集合
+  function syncSoloChain(level, source, checked) {
+    const prefix = source.path || [];
+    if (!prefix.length) return;
+    if (checked) {
+      soloOffSet().delete(soloKey(prefix));
+      return;
+    }
+    soloOffSet().add(soloKey(prefix));
+  }
+
   function confirmTreeAction() {
     const action = state.treeAction;
     if (!action || !action.mode || action.mode === 'delete') return;
@@ -1286,12 +1419,22 @@
       ? [...(action.source.path || []), name]
       : [...(action.source.path || []).slice(0, -1), name];
     if (action.mode === 'add') addTreeChild(action.level, action.source, name);
-    else renameTreeNode(action.level, action.source, name);
+    else {
+      // 改名会同时改掉分组自身记录与「已取消」集合里的路径，先把取消项整体迁到新路径，再改名、再写入本次勾选结果
+      const box = $('#acTreeSoloChain');
+      const oldPath = action.source.path || [];
+      const nextPath = [...oldPath.slice(0, -1), name];
+      remapSoloOff(oldPath, nextPath);
+      renameTreeNode(action.level, action.source, name);
+      if (box && !box.dataset.locked) syncSoloChain(action.level, { ...action.source, path: nextPath }, box.checked);
+    }
     renumberNodes();
     closeModal('#acTreeActionModal');
     state.treeAction = null;
     renderTree();
     renderTable();
+    // 节点增删/改名会改变图谱分组结构（含分组「单独上链」角标），一并重绘
+    renderEmbeddedGraph();
     markDirty();
     requestAnimationFrame(() => highlightTreeNode(targetPath));
     toast(action.mode === 'add' ? '已添加子节点' : '节点名称已更新');
@@ -1341,7 +1484,11 @@
       }
     });
     state.nodes = kept;
-    // 删除末级节点 → 保底它的父路径；删除分组行 → 保底该分组自身路径（只清空子集，不删环节）
+    /* 删除后的父级保底：除产业链名称（根节点）外，任何层级的环节都可以单独作为末级节点存在，
+     * 因此某环节的全部子集被删除后，该环节不能随之消失，而要降级为末级节点并参与 N00x 编号。
+     * 删除末级节点时保底它的父路径；删除分组行时保底该分组自身路径（只清空子集、分组降级为末级保留）。
+     * !hasNodesUnder(parentPath)：删除后该路径若已无任何节点，才需要补一条，
+     * 否则会与「分组自身记录」重复（默认全部分组都单独上链，父路径通常已有自己的记录）。 */
     const parentPath = source.id ? (template ? nodePathParts(template).slice(0, -1) : []) : prefix;
     const promoted = Boolean(removed && parentPath.length && !hasNodesUnder(parentPath) && insertPathLeaf(parentPath, insertAt, template));
     renumberNodes();
@@ -1349,6 +1496,7 @@
     state.treeAction = null;
     renderTree();
     renderTable();
+    renderEmbeddedGraph();
     markDirty();
     toast(promoted ? '已删除子集，该环节已作为末级节点保留' : '节点已删除');
   }
@@ -1389,8 +1537,11 @@
         const key = `l${level}:${path.join(':')}`;
         const collapsed = state.collapsed.has(key);
         if (entry.children.size) {
+          // 分组自身开了「单独上链」时，在分组行名称前显示它自己的编号（不再另起一行，避免同名重复）
+          const solo = soloChainRecordFor(path);
+          const soloId = solo ? `<span class="ac-node-id">${escapeHtml(solo.id)}</span>` : '';
           const title = level === 2 ? `<b>${escapeHtml(name)}</b>` : `<span>${escapeHtml(name)}</span>`;
-          html += `<div class="ac-tree-row" data-tree-row-path="${escapeHtml(JSON.stringify(path))}">${caret(key, collapsed)}${title}${treeActionsHtml(level, source)}</div>`;
+          html += `<div class="ac-tree-row" data-tree-row-path="${escapeHtml(JSON.stringify(path))}">${caret(key, collapsed)}${soloId}${title}${treeActionsHtml(level, source)}</div>`;
         } else {
           entry.leaves.forEach((node) => {
             const leafSource = { path, id: node.id };
@@ -1465,6 +1616,7 @@
     state.reportTime = '';
     state.sources = [];
     state.nodes = [];
+    state.soloOff = new Set();
     state.graphVersion = 0;
     state.chatBusy = false;
     state.graphTab = 'tree';
@@ -1756,6 +1908,10 @@
   function renderEmbeddedGraph() {
     // 与层级树保持一致：一级为产业链，二级为上游/中游/下游列，其余路径逐级展开。
     // 分组由完整路径派生，只有真正的末级节点渲染为可点击环节，不再额外追加编号行。
+    // 「单独上链」的分组自身也有一条节点记录，但它已经是分组行，不能再算作末级环节，
+    // 否则列头「N 类」会把分组自身重复计进去（分组不是「类」，它下面挂的才是）。
+    const allParts = state.nodes.map((node) => nodePathParts(node));
+    const isGroupPath = (parts) => allParts.some((other) => other.length > parts.length && parts.every((value, index) => other[index] === value));
     const sections = new Map();
     state.nodes.forEach((node) => {
       const parts = nodePathParts(node);
@@ -1765,7 +1921,7 @@
       parts.slice(1).forEach((part, index) => {
         if (!cursor.has(part)) cursor.set(part, { children: new Map(), leaves: [] });
         const entry = cursor.get(part);
-        if (index === parts.length - 2) entry.leaves.push(node);
+        if (index === parts.length - 2 && !isGroupPath(parts)) entry.leaves.push(node);
         cursor = entry.children;
       });
     });
@@ -1791,7 +1947,13 @@
             return `<div class="ac-map-branch"><button class="ac-map-leaf ac-map-leaf-l3${stateClass}" type="button" data-node-id="${escapeHtml(node.id)}" title="${escapeHtml(node.anchor || nodeDisplayName(node) || '')}"><span class="ac-map-leaf-dot"></span><span>${escapeHtml(nodeDisplayName(node) || '未命名节点')}</span>${badge}</button></div>`;
           }).join('');
         }
-        return `<article class="${parentPath.length ? 'ac-map-subgroup' : 'node-card ac-map-group'}"><div class="ac-map-group-head"><button class="ac-map-group-name" type="button" data-map-node="${escapeHtml(key)}" title="查看「${escapeHtml(name)}」上链企业清单"><span class="ac-map-group-dot"></span><b><span class="ac-map-group-text">${escapeHtml(name)}</span></b></button><button class="ac-map-caret-btn" type="button" data-map-group="${escapeHtml(key)}" aria-expanded="${!collapsed}" title="${collapsed ? '展开' : '收起'}" aria-label="${collapsed ? '展开' : '收起'}${escapeHtml(name)}"><span class="ac-map-caret ${collapsed ? 'collapsed' : ''}"><svg class="ui-icon mini"><use href="#icon-chevron-down"></use></svg></span></button></div><div class="ac-map-children ${collapsed ? 'hidden' : ''}" data-map-children="${escapeHtml(key)}">${renderGroup(entry.children, path)}</div></article>`;
+        // 分组行也要带口径变更标识：分组自身「单独上链」时也是一条环节记录，改口径后与末级环节一样要有徽标。
+        // 已被取消单独上链的分组没有自身记录（soloChainRecordFor 返回 null），只作层级容器，故不显示。
+        const soloRecord = soloChainRecordFor([section, ...path]);
+        const groupRuleState = soloRecord ? nodeRuleState(soloRecord) : '';
+        const groupStateClass = groupRuleState === '处理中' ? ' is-rule-changing' : groupRuleState === '已生效' ? ' is-rule-done' : '';
+        const groupBadge = groupRuleState ? `<em class="ac-map-leaf-badge">${groupRuleState === '处理中' ? '变更中' : '已生效'}</em>` : '';
+        return `<article class="${parentPath.length ? 'ac-map-subgroup' : 'node-card ac-map-group'}"><div class="ac-map-group-head"><button class="ac-map-group-name${groupStateClass}" type="button" data-map-node="${escapeHtml(key)}" title="查看「${escapeHtml(name)}」上链企业清单"><span class="ac-map-group-dot"></span><b><span class="ac-map-group-text">${escapeHtml(name)}</span>${groupBadge}</b></button><button class="ac-map-caret-btn" type="button" data-map-group="${escapeHtml(key)}" aria-expanded="${!collapsed}" title="${collapsed ? '展开' : '收起'}" aria-label="${collapsed ? '展开' : '收起'}${escapeHtml(name)}"><span class="ac-map-caret ${collapsed ? 'collapsed' : ''}"><svg class="ui-icon mini"><use href="#icon-chevron-down"></use></svg></span></button></div><div class="ac-map-children ${collapsed ? 'hidden' : ''}" data-map-children="${escapeHtml(key)}">${renderGroup(entry.children, path)}</div></article>`;
       }).join('');
       const groupsHtml = renderGroup(subGroups);
       return `<div class="stage-column ${tone}${colCollapsed ? ' map-col-compact' : ''}" data-map-col-wrap="${escapeHtml(section)}"><div class="stage-heading"><div><span>${String(columnIndex + 1).padStart(2, '0')}</span><strong>${escapeHtml(section)}</strong></div><b class="stage-count">${total} 类<button class="stage-toggle" type="button" data-map-col="${escapeHtml(section)}" aria-expanded="${!colCollapsed}" aria-label="${colCollapsed ? '展开' : '折叠'}${escapeHtml(section)}全部环节" title="${colCollapsed ? '展开' : '折叠'}本阶段全部环节"><svg class="ui-icon mini"><use href="#icon-chevron-down"></use></svg></button></b></div><div class="node-list">${groupsHtml}</div></div>`;
@@ -1994,7 +2156,8 @@
   }
 
   function openNodeRuleModal() {
-    const node = state.nodes.find((item) => item.id === state.drawerNodeId);
+    // 用 ruleNodeId 定位：分支抽屉里指向的是该分组「单独上链」的自身记录
+    const node = state.nodes.find((item) => item.id === state.ruleNodeId);
     if (!node) return;
     state.ruleNodeId = node.id;
     const values = nodeRuleValues(node);
@@ -2081,8 +2244,8 @@
   function renderNodeRuleStatus() {
     const badge = $('#acNodeRuleBadge');
     if (!badge) return;
-    // 非末级环节没有口径，不显示徽标
-    const node = state.drawerBranchKey ? null : state.nodes.find((item) => item.id === state.drawerNodeId);
+    // 口径徽标跟随 ruleNodeId：末级环节是其自身，单独上链的分组是其分组记录；未上链的分组无口径
+    const node = state.ruleNodeId ? state.nodes.find((item) => item.id === state.ruleNodeId) : null;
     const current = node ? nodeRuleState(node) : '';
     badge.className = 'ac-rule-badge';
     badge.innerHTML = '';
@@ -2124,9 +2287,12 @@
         renderEmbeddedGraph();
         renderNodeRuleStatus();
         // 变更生效即按新口径重新上链：若当前打开的是同一环节，企业清单同步刷新
-        const activeNode = state.nodes.find((item) => item.id === state.drawerNodeId);
+        // 分支抽屉打开的是分组自身的上链记录，ruleNodeId 才是它；drawerNodeId 只是该分支下的首个末级节点
+        const activeNode = state.ruleNodeId ? state.nodes.find((item) => item.id === state.ruleNodeId) : null;
         if (activeNode && $('#acNodeDrawerBackdrop') && !$('#acNodeDrawerBackdrop').hidden) {
-          state.drawerCompanies = makeDrawerCompanies(activeNode);
+          state.drawerCompanies = makeDrawerCompanies(state.drawerBranchKey
+            ? { id: state.drawerBranchKey, name: $('#acNodeDrawerTitle')?.textContent || nodeDisplayName(activeNode), l5: nodeDisplayName(activeNode), ruleAt: activeNode.ruleAt }
+            : activeNode);
           state.drawerPage = 1;
           renderDrawerCompanies();
         }
@@ -2562,10 +2728,15 @@
     if (!node) return;
     state.selectedNodeId = nodeId;
     state.drawerNodeId = nodeId;
-    state.ruleNodeId = nodeId;
-    // 非末级环节：抽屉只出企业清单，隐藏「查看上链规则」（口径只对末级环节定义）
+    // 非末级环节：抽屉默认只出企业清单。
+    // 但分组自身若「单独上链」，它本身也是一个环节、一条独立的节点记录，同样要有自己的上链规则，
+    // 此时按该分组的自身记录打开口径查看；用户取消勾选的分组只作层级容器，没有口径，按钮隐藏。
     const isBranch = Boolean(options.groupKey && options.groupLabel);
     state.drawerBranchKey = isBranch ? options.groupKey : '';
+    // 分组自身记录：路径 = 阶段（l2）+ 该分组相对阶段的路径；被取消上链的分组不会有这条记录
+    const groupRecord = isBranch ? soloChainRecordFor([node.l2, ...(options.groupPath || [])].filter(Boolean)) : null;
+    const ruleNode = isBranch ? groupRecord : node;
+    state.ruleNodeId = ruleNode ? ruleNode.id : '';
     const path = [node.l1, ...nodePathParts(node)].filter(Boolean);
     const branchPath = isBranch ? options.groupPath || [] : [];
     $('#acNodeDrawerTitle').textContent = isBranch ? options.groupLabel : (nodeDisplayName(node) || '未命名节点');
@@ -2577,9 +2748,8 @@
     // 关联节点导出用同一条完整路径，保证表格内容与副标题一致
     state.drawerNodePath = subtitle;
     const rulePill = $('#acNodeRuleView');
-    if (rulePill) rulePill.hidden = isBranch;
-    if (!isBranch) state.drawerBranchKey = '';
-    state.drawerCompanies = makeDrawerCompanies(isBranch ? { id: options.groupKey, name: options.groupLabel, l5: options.groupLabel, ruleAt: 0 } : node);
+    if (rulePill) rulePill.hidden = !ruleNode;
+    state.drawerCompanies = makeDrawerCompanies(isBranch ? { id: options.groupKey, name: options.groupLabel, l5: options.groupLabel, ruleAt: ruleNode ? ruleNode.ruleAt : 0 } : node);
     // 换节点后重置筛选与分页，避免沿用上一个环节的条件
     resetDrawerFilters();
     $('#acDrawerSearch').value = '';
@@ -3002,6 +3172,9 @@
       runLoading('graph', () => {
         state.graphVersion += 1;
         state.nodes = makeNodes(state.chain);
+        state.soloOff = new Set();
+        // 首次生成也要过一遍编号：分组自身默认「单独上链」，需要补出各自的分组记录与 N00x 编号
+        renumberNodes();
         clearDirty();
         state.collapsed.clear();
         renderGraph();

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="assets/css/auth.css?v=202611260945" />
     <link rel="stylesheet" href="assets/css/prd-drawer.css?v=202612111055" />
     <link rel="stylesheet" href="assets/css/user-center.css?v=202612111735" />
-    <link rel="stylesheet" href="assets/css/ai-chain.css?v=202612091435" />
+    <link rel="stylesheet" href="assets/css/ai-chain.css?v=202612140915" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -1122,6 +1122,11 @@
           <div class="ac-tree-action-path" id="acTreeActionPath"></div>
           <label class="ac-field-label" for="acTreeActionName">节点名称 <em>必填</em></label>
           <input class="ac-text-input" id="acTreeActionName" type="text" maxlength="40" placeholder="请输入节点名称" autocomplete="off" />
+          <label class="ac-tree-action-check" id="acTreeSoloWrap" for="acTreeSoloChain">
+            <input type="checkbox" id="acTreeSoloChain" />
+            <span>单独上链</span>
+            <em id="acTreeSoloHint">勾选后该分组自身也作为一个环节参与编号与导出</em>
+          </label>
         </div>
         <div class="ac-modal-foot"><button class="ac-btn" type="button" data-ac-modal-close>取消</button><button class="ac-btn primary" type="button" id="acTreeActionConfirm">保存</button></div>
       </div>
@@ -1238,6 +1243,6 @@
     <script src="assets/js/core/user-center.js?v=202612111720"></script>
     <script src="docs/prd-content.js?v=202612111550"></script>
     <script src="assets/js/core/prd-drawer.js?v=202612040935"></script>
-    <script src="assets/js/core/ai-chain.js?v=202612091600"></script>
+    <script src="assets/js/core/ai-chain.js?v=202612140915"></script>
   </body>
 </html>

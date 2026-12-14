@@ -530,7 +530,9 @@
 .ac-map-caret-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #9aa9b7; cursor: pointer; transition: background .15s, color .15s; }
 .ac-map-caret-btn:hover { background: #f3f8fb; color: var(--blue); }
 .ac-map-group-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
-.ac-map-group-head b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.ac-map-group-head b { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; overflow: hidden; font-weight: 400; }
+/* 名称文字自身负责省略号：角标是独立兄弟节点，不会被裁掉也不会被挤到下一行 */
+.ac-map-group-head b > .ac-map-group-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-map-caret { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: inherit; font-size: 10px; transition: transform .15s; }
 .ac-map-caret.collapsed { transform: rotate(-90deg); }
 /* 层级样式：三级=浅色背景+粗竖线+文字，四级及以后=逐级细竖线+文字 */
@@ -567,6 +569,12 @@
 .ac-map-leaf.is-rule-changing { color: #a9741b; }
 .ac-map-leaf.is-rule-changing .ac-map-leaf-badge { background: #fdf1dc; color: #a9741b; }
 .ac-map-leaf.is-rule-done .ac-map-leaf-badge { background: #eaf7f1; color: #1f7a66; }
+/* 分组行同样支持口径变更标识：分组名不是 .ac-map-leaf，需单独声明配色与徽标间距 */
+.ac-map-group-name.is-rule-changing { color: #a9741b; }
+.ac-map-group-name.is-rule-done { color: #1f7a66; }
+.ac-map-group-head b > .ac-map-leaf-badge { flex: 0 0 auto; margin-left: 6px; }
+.ac-map-group-name.is-rule-changing .ac-map-leaf-badge { background: #fdf1dc; color: #a9741b; }
+.ac-map-group-name.is-rule-done .ac-map-leaf-badge { background: #eaf7f1; color: #1f7a66; }
 /* 仅保留一级分组标题下的分隔横线，嵌套分组不再重复绘制 */
 .ac-map-subgroup .ac-map-children::before { display: none; }
 /* 分组与环节内容整体放大两号，保持原有层级与紧凑布局 */
@@ -706,6 +714,13 @@ body.ac-overlay-open .side-widget { z-index: 25; }
 .ac-tree-action-hint { margin: 0; color: #7d92a4; font-size: 11px; line-height: 1.6; }
 .ac-tree-action-path { min-height: 34px; padding: 8px 10px; border: 1px solid #e6edf3; border-radius: 5px; background: #f7fafc; color: #47657e; font-size: 12px; line-height: 1.5; word-break: break-all; }
 .ac-tree-action-modal .ac-text-input { margin-top: 2px; }
+/* 单独上链勾选项：分组节点可选，末级节点固定勾选并禁用（末级本来就上链）。
+ * 用 label 整体包裹，点文字也能切换；禁用态一并变灰，避免误以为还能改。 */
+.ac-tree-action-check { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin: 14px 0 0; color: #355772; font-size: 12px; cursor: pointer; }
+.ac-tree-action-check input { width: 14px; height: 14px; flex: 0 0 auto; margin: 0; accent-color: var(--blue); cursor: inherit; }
+.ac-tree-action-check em { flex: 1 1 100%; margin: 0 0 0 21px; color: #93a3b2; font-size: 11px; font-style: normal; line-height: 1.55; }
+.ac-tree-action-check.is-locked { color: #93a3b2; cursor: default; }
+.ac-tree-action-check.is-locked em { color: #a9b6c2; }
 .ac-confirm-list { margin: 14px 0 0; padding: 12px 14px; border-radius: 6px; background: #f6f9fc; }
 .ac-confirm-list div { display: flex; gap: 12px; padding: 4px 0; font-size: 11px; }
 .ac-confirm-list dt { flex: 0 0 72px; color: #93a3b2; }
