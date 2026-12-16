@@ -2300,12 +2300,21 @@ body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height:
 .company-recommend-head strong { color: #24485f; font-size: 14px; }
 .company-recommend-head small { padding: 2px 9px; border-radius: 10px; background: #fdf1dd; color: #8a5a0f; font-size: 12px; font-weight: 600; letter-spacing: .2px; }
 .company-recommend-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; }
-.company-recommend-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; min-height: 132px; padding: 13px 12px 14px; border: 1px solid #e3ebf1; border-radius: 7px; background: #fff; cursor: pointer; text-align: left; transition: border-color .15s, background .15s, box-shadow .15s; }
+.company-recommend-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; min-height: 120px; padding: 12px; border: 1px solid #e3ebf1; border-radius: 7px; background: #fff; cursor: pointer; text-align: left; transition: border-color .15s, background .15s, box-shadow .15s; }
 .company-recommend-card:hover { border-color: #9ec7e8; background: #f6fbfe; box-shadow: 0 4px 12px rgba(36,120,220,.09); }
 .company-recommend-name { width: 100%; overflow: hidden; color: #24485f; font-size: 12px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .company-recommend-name mark { background: #fdeeb8; color: inherit; border-radius: 2px; padding: 0 1px; }
-.company-recommend-meta { width: 100%; overflow: hidden; color: #7e94a5; font-size: 10px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.company-recommend-tag { margin-top: auto; padding: 3px 7px; border-radius: 3px; background: #eef6f4; color: #1d7a6d; font-size: 9px; }
+/* 经营状态标签：在营/存续为绿色，其余（注销、吊销等）走灰调，一眼可辨 */
+.company-recommend-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.company-recommend-status { padding: 0 6px; border-radius: 3px; font-size: 10px; font-style: normal; line-height: 17px; }
+.company-recommend-status.is-active { background: #eaf7f1; color: #1f7a66; }
+.company-recommend-status.is-inactive { background: #f2f5f7; color: #7b8c9b; }
+/* 法人｜注册资本｜成立日期 压在一行，用浅色竖线分隔；超长时末项省略，不换行 */
+.company-recommend-meta { display: flex; align-items: center; width: 100%; min-width: 0; overflow: hidden; color: #5b7b93; font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.company-recommend-meta b { flex: 0 0 auto; font-weight: 500; }
+.company-recommend-meta b.has-divider { margin-left: 7px; padding-left: 7px; border-left: 1px solid #dde7ee; }
+/* 注册地址不带标题，单行展示，超出省略；右侧留出箭头位置 */
+.company-recommend-address { width: 100%; padding-right: 14px; overflow: hidden; color: #8ba0b2; font-size: 11px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .company-recommend-arrow { position: absolute; right: 10px; bottom: 11px; color: #9db4c4; }
 @media (max-width: 1180px) { .company-recommend-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 

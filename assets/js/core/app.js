@@ -2066,16 +2066,26 @@ function bindKeywordSuggestions(container) {
 }
 
 // 第二步的企业推荐卡片：横排展示名称命中的企业，仅在图谱与环节都无结果时出现
+// 卡片内容：名称（命中高亮）+ 经营状态标签 + 法人｜注册资本｜成立日期（一行，浅色竖线分隔）+ 注册地址（无标题，单行省略）
+// 这几项是判断「是不是我要找的那家企业」最直接的依据，比产业链归属更有效。
 const COMPANY_RECOMMEND_LIMIT = 5;
+// 注册地址由「省+市+区」直接拼接，直辖市会出现「上海市上海市黄浦区」这类重复，展示前压成一次
+function tidyCompanyAddress(address) {
+  return String(address || '').replace(/(.{2,8}?[省市])\1/g, '$1');
+}
 function renderCompanyRecommendCards(hits, query) {
   if (!hits.length) return '';
   const cards = hits.slice(0, COMPANY_RECOMMEND_LIMIT).map((hit) => {
-    const { company, assignments } = hit;
-    const chainNames = [...new Set(assignments.map((item) => item.chain))];
-    const chainLabel = chainNames.length > 1 ? `${chainNames[0]} 等 ${chainNames.length} 条链` : (chainNames[0] || '');
-    const nodeLabel = assignments.length > 1 ? `${assignments[0].node} 等 ${assignments.length} 个环节` : (assignments[0]?.node || '');
-    const tags = [company.listed === '是' ? '上市' : '', company.province || ''].filter(Boolean).join(' · ');
-    return `<button class="company-recommend-card" type="button" data-company="${escapeHtml(company.name)}"><span class="company-recommend-name">${highlightChainKeyword(company.name, query)}</span><span class="company-recommend-meta">${chainLabel ? escapeHtml(chainLabel) : '产业链'}</span><span class="company-recommend-meta">${escapeHtml(nodeLabel || '产业环节')}</span>${tags ? `<span class="company-recommend-tag">${escapeHtml(tags)}</span>` : ''}<svg class="ui-icon mini company-recommend-arrow"><use href="#icon-arrow-right"></use></svg></button>`;
+    const { company } = hit;
+    const status = company.operatingStatus || '在营';
+    const statusClass = status === '在营' || status === '存续' ? ' is-active' : ' is-inactive';
+    // 法人 / 注册资本 / 成立日期压成一行，用浅色竖线分隔；任一为空则跳过，避免出现空档或孤零零的分隔线
+    const meta = [company.legalPerson, company.registeredCapital, company.registeredDate]
+      .filter((value) => value && String(value).trim())
+      .map((value, index) => `<b${index ? ' class="has-divider"' : ''}>${escapeHtml(String(value).trim())}</b>`)
+      .join('');
+    const address = tidyCompanyAddress(company.registeredAddress);
+    return `<button class="company-recommend-card" type="button" data-company="${escapeHtml(company.name)}"><span class="company-recommend-name">${highlightChainKeyword(company.name, query)}</span><span class="company-recommend-tags"><em class="company-recommend-status${statusClass}">${escapeHtml(status)}</em></span><span class="company-recommend-meta">${meta || '—'}</span><span class="company-recommend-address" title="${escapeHtml(address || '')}">${escapeHtml(address || '—')}</span><svg class="ui-icon mini company-recommend-arrow"><use href="#icon-arrow-right"></use></svg></button>`;
   }).join('');
   return `<div class="company-recommend"><div class="company-recommend-head"><strong>企业推荐</strong><small>按企业名称匹配</small></div><div class="company-recommend-list">${cards}</div></div>`;
 }
