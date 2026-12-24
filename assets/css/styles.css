@@ -2290,6 +2290,49 @@ body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height:
 #graphSearch::-webkit-search-cancel-button, #graphSearch::-webkit-search-decoration, #nodeSearchInput::-webkit-search-cancel-button, #nodeSearchInput::-webkit-search-decoration { display: none; }
 .search-box .clear-button[hidden] { display: none; }
 
+/* ===== 搜索框联想浮窗（首页 / 产业图谱共用）：挂在 body 下、fixed 跟随输入框定位 ===== */
+.search-assist-panel { position: fixed; z-index: 1100; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #d5e3ef; border-radius: 10px; background: #fff; box-shadow: 0 16px 40px rgba(16,42,67,.20), 0 2px 8px rgba(16,42,67,.08); color: #2d4c63; text-align: left; }
+.search-assist-panel[hidden] { display: none; }
+.search-assist-panel::before { content: ""; position: absolute; top: -5px; left: 26px; width: 10px; height: 10px; border-top: 1px solid #d5e3ef; border-left: 1px solid #d5e3ef; background: #fff; transform: rotate(45deg); }
+.search-assist-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 12px 10px; }
+/* 历史搜索关键词与历史查看记录两区之间不加分隔线，仅用间距区分 */
+.search-assist-section + .search-assist-section { margin-top: 14px; }
+.search-assist-title { display: flex; align-items: center; gap: 5px; margin-bottom: 9px; color: #5d7a8f; font-size: 11.5px; font-weight: 700; letter-spacing: .2px; }
+.search-assist-title .ui-icon { color: #93aebf; }
+.search-assist-title small { margin-left: auto; color: #9db2c0; font-size: 10.5px; font-weight: 400; }
+/* 区域「清空」按钮：图标形式；历史查看记录标题右侧 / 关键词第一排末尾 */
+.search-assist-clear { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #93aab9; font: inherit; cursor: pointer; transition: color .15s ease, background .15s ease; }
+.search-assist-clear:hover { background: #eaf3fb; color: #1d5fa8; }
+.search-assist-clear:focus-visible { outline: 2px solid #7db3e3; outline-offset: 1px; }
+.search-assist-clear .ui-icon { width: 14px; height: 14px; }
+/* 关键词最多展示两行：行高 28px（12px*1.5 + 上下 4px*2 + 边框 1px*2）+ 行距 7px → 2 行 = 63px
+ * 右侧预留 30px 给「清空」图标，保证第一排末尾有位置放图标、不压住关键词 */
+.search-assist-keywords { position: relative; display: flex; flex-wrap: wrap; gap: 7px; max-height: 63px; overflow: hidden; padding-right: 30px; }
+/* 清空图标固定在第一行最右侧（位置由 JS 按第一行 offsetTop 计算 top） */
+.search-assist-keyword-clear { position: absolute; margin-left: 0; }
+.search-assist-keyword { max-width: 100%; padding: 4px 10px; border: 1px solid #dbe7f1; border-radius: 999px; background: #f5f9fc; color: #30506a; font: inherit; font-size: 12px; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease; }
+.search-assist-keyword:hover, .search-assist-keyword.is-active { border-color: #8fbde6; background: #e9f3fe; color: #1d5fa8; }
+/* 历史查看记录与联想结果同一形态：单列列表，类型标签 + 名称 + 链路面包屑（图谱显示「查看产业图谱」） */
+.search-assist-views { display: flex; flex-direction: column; gap: 2px; }
+.search-assist-view { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; color: #2c4c63; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .15s ease; }
+.search-assist-view strong { flex: 0 1 auto; min-width: 0; overflow: hidden; color: inherit; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.search-assist-view small { flex: 1 1 auto; min-width: 0; overflow: hidden; color: #95aab8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.search-assist-view:hover, .search-assist-view.is-active { background: #eef6fd; }
+.search-assist-view:hover strong, .search-assist-view.is-active strong { color: #1d5fa8; }
+.search-assist-kind { flex: 0 0 auto; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-style: normal; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.search-assist-kind.is-chain { background: #e7f1fb; color: #1d63a8; }
+.search-assist-kind.is-node { background: #e6f6f3; color: #137a6c; }
+.search-assist-empty { padding: 8px 2px; color: #9aacb9; font-size: 11.5px; line-height: 1.6; }
+.search-assist-suggests { display: flex; flex-direction: column; gap: 2px; }
+.search-assist-suggest { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px; background: transparent; color: #2c4c63; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.search-assist-suggest strong { flex: 0 1 auto; min-width: 0; overflow: hidden; color: inherit; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.search-assist-suggest strong mark { padding: 0 1px; border-radius: 2px; background: #fdeeb8; color: inherit; }
+.search-assist-suggest small { flex: 1 1 auto; min-width: 0; overflow: hidden; color: #95aab8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.search-assist-suggest:hover, .search-assist-suggest.is-active { background: #eef6fd; }
+.search-assist-suggest:hover strong, .search-assist-suggest.is-active strong { color: #1d5fa8; }
+.search-assist-hint { display: flex; align-items: flex-start; gap: 6px; flex: 0 0 auto; margin: 0; padding: 9px 12px 10px; border-top: 1px solid #edf2f6; background: #f8fbfd; color: #7d95a8; font-size: 11px; line-height: 1.6; }
+.search-assist-hint .ui-icon { flex: 0 0 auto; margin-top: 2px; color: #93aebf; }
+
 /* 搜索无匹配时的空状态提示：撑满剩余高度，把企业推荐区推到面板底部 */
 .chain-picker-empty { display: grid; place-content: center; justify-items: center; gap: 8px; flex: 1 1 auto; min-height: 300px; padding: 40px 20px; text-align: center; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
@@ -2713,7 +2756,9 @@ body.picker-mode #graphView .site-footer { display: none; }
 
 /* 右下角咨询浮窗：企业清单抽屉打开时压到抽屉下一层（抽屉遮罩 z-index:30）；图谱全屏时隐藏 */
 body.drawer-open .side-widget { z-index: 29; }
-body.fullscreen-open .side-widget { display: none; }
+body.drawer-open .side-widget-tab { z-index: 29; }
+body.fullscreen-open .side-widget,
+body.fullscreen-open .side-widget-tab { display: none; }
 
 /* ===== 申请试用页 ===== */
 .trial-apply-view.active { overflow: hidden; }

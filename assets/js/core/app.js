@@ -1512,6 +1512,11 @@ function syncGraphSearchClear() {
 // Search on the chain card list page filters the cards by chain name, node (level/path) and company name.
 function runGraphSearch() {
   const query = getSearchText();
+  const keywordRaw = ($('#graphSearch')?.value || '').trim();
+  if (keywordRaw) {
+    recordSearchKeyword(keywordRaw);
+    closeSearchSuggestPanel();
+  }
   renderGraph();
   if (!query) { showToast('已展示全部产业链'); return; }
   const chainCount = $$('#chainPickerGroups .search-chain-item').length;
@@ -1698,8 +1703,8 @@ function applyGraphAdminOverrides(groups) {
   return result;
 }
 
-function getChainGroups() {
-  const query = getSearchText();
+function getChainGroups(queryOverride) {
+  const query = queryOverride === undefined ? getSearchText() : String(queryOverride || '').trim().toLowerCase();
   // 搜索时图谱组只收链名直接命中；环节 / 企业命中分别进「产业环节」「企业清单」组
   const matchesQuery = (name) => !query || String(name).toLowerCase().includes(query);
   const systemGroups = industryTypeOrder.map((type) => ({
@@ -1969,15 +1974,125 @@ function renderSearchNodeBlock(hits, query) {
 function bindSearchNodeBlock(container) {
   $$('.search-node-item', container).forEach((button) => {
     button.addEventListener('click', () => {
-      jumpToChainNode(button.dataset.chain, button.dataset.node, button.dataset.subpath);
+      const keyword = ($('#graphSearch')?.value || '').trim();
+      if (keyword) recordSearchKeyword(keyword);
+      jumpToChainNode(button.dataset.chain, button.dataset.node, button.dataset.subpath, { fromSearch: true });
     });
   });
 }
 
+// 记录「通过关键词查询结果」打开的产业图谱 / 产业环节，供搜索框历史查看记录使用。
+// 只有从检索结果（图谱行 / 环节行 / 联想结果）进入才记录；非查询方式（首页产业标签、卡片挑选等）不记录。
+const SEARCH_HISTORY_STORAGE = 'wudu-graph-search-history';
+const SEARCH_HISTORY_VIEW_LIMIT = 10;
+const SEARCH_HISTORY_KEYWORD_LIMIT = 12;
+
+function readSearchHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SEARCH_HISTORY_STORAGE) || 'null');
+    const keywords = Array.isArray(parsed?.keywords) ? parsed.keywords.filter((item) => typeof item === 'string' && item.trim()) : [];
+    const views = Array.isArray(parsed?.views)
+      ? parsed.views.filter((item) => item && item.type && item.name).map((item) => ({ type: item.type, name: String(item.name), chain: String(item.chain || item.name), node: String(item.node || ''), subpath: String(item.subpath || ''), path: String(item.path || '') }))
+      : [];
+    return { keywords, views };
+  } catch (error) {
+    return { keywords: [], views: [] };
+  }
+}
+
+function writeSearchHistory(history) {
+  try { localStorage.setItem(SEARCH_HISTORY_STORAGE, JSON.stringify(history)); } catch (error) { /* 忽略存储异常 */ }
+}
+
+function recordSearchKeyword(keyword) {
+  const text = String(keyword || '').trim();
+  if (!text) return;
+  const history = readSearchHistory();
+  history.keywords = [text, ...history.keywords.filter((item) => item !== text)].slice(0, SEARCH_HISTORY_KEYWORD_LIMIT);
+  writeSearchHistory(history);
+}
+
+function recordSearchView(type, payload) {
+  const name = String(payload?.name || '').trim();
+  if (!name) return;
+  const history = readSearchHistory();
+  const record = {
+    type,
+    name,
+    chain: String(payload.chain || name),
+    node: String(payload.node || ''),
+    subpath: String(payload.subpath || ''),
+    // 产业环节记录展示用的链路面包屑（链名 › 一级环节 › 二级环节 › 细分路径…）
+    path: String(payload.path || '')
+  };
+  const same = (item) => item.type === record.type && item.name === record.name && item.node === record.node && (item.subpath || '') === record.subpath;
+  history.views = [record, ...history.views.filter((item) => !same(item))].slice(0, SEARCH_HISTORY_VIEW_LIMIT);
+  writeSearchHistory(history);
+}
+
+// 环节查看记录的链路面包屑：优先用记录下来的 path；旧记录用 链名 › 环节名 兜底
+function searchViewPath(item) {
+  if (item.path) return item.path;
+  const parts = [item.chain, item.node || item.name].filter(Boolean);
+  return [...new Set(parts)].join(' › ');
+}
+// 查看记录排序：产业环节在前（类型分组由 renderSearchAssistHistory 统一保证），同类按最近查看置顶
+
+// 从联想浮窗 / 历史记录点击进入产业图谱或产业环节，都会在跳转前关闭浮窗
+function openSearchHistoryOrSuggest(item, options = {}) {
+  closeSearchSuggestPanel();
+  if (item.type === 'chain') return openChainFromSearch(item.name, item.chain || item.name);
+  const breadcrumb = item.breadcrumb || (item.path ? item.path.split('›').map((part) => part.trim()).filter(Boolean).join(' › ') : '');
+  return jumpToChainNode(item.chain || item.name, item.node || item.name, item.subpath || '', {
+    fromSearch: true,
+    fromHistory: options.fromHistory === true,
+    historyName: item.name,
+    historyPath: breadcrumb
+  });
+}
+
+function openChainFromSearch(name, historyName) {
+  if (!enterChainDetail(name)) return false;
+  recordSearchView('chain', { name: historyName || name, chain: name });
+  searchDrilldown = null;
+  currentIndustry = name;
+  currentChainDisplayName = '';
+  chainSelectionActive = true;
+  setChainSelectionMode(true);
+  setView('graph');
+  renderGraph();
+  setWorkbenchSection('graphSection');
+  return true;
+}
+
+// 环节的链路面包屑：链名 › 一级环节 › 二级环节 › 细分路径…（历史查看记录展示用）
+function buildNodeHistoryPath(chainName, nodeName, subpath) {
+  const profile = getChainProfileByName(chainName);
+  let stageTitle = '';
+  if (profile) {
+    for (const stage of profile.stages) {
+      if ((stage.nodes || []).some((node) => node.name === nodeName)) { stageTitle = stage.title || ''; break; }
+    }
+  }
+  const parts = [chainName, stageTitle, nodeName, ...(subpath ? String(subpath).split('>').map((part) => part.trim()).filter(Boolean) : [])].filter(Boolean);
+  // 去重相邻重复（链名与环节同名时不重复展示）
+  return parts.filter((part, index) => index === 0 || part !== parts[index - 1]).join(' › ');
+}
+
 // 从搜索结果跳转：进入环节所属产业链图谱，并自动展开该环节的企业清单抽屉；
 // 同时把检索词带入图谱详情的环节搜索框，关闭抽屉后命中环节仍保持高亮
-function jumpToChainNode(chainName, nodeName, subpath) {
+function jumpToChainNode(chainName, nodeName, subpath, options = {}) {
   if (!enterChainDetail(chainName)) return;
+  const fromSearch = options.fromSearch === true;
+  if (fromSearch) {
+    recordSearchView('node', {
+      name: options.historyName || (subpath ? subpath.split(' > ').slice(-1)[0] : nodeName),
+      chain: chainName,
+      node: nodeName,
+      subpath: subpath || '',
+      path: options.historyPath || buildNodeHistoryPath(chainName, nodeName, subpath)
+    });
+  }
   searchDrilldown = null;
   currentIndustry = chainName;
   currentChainDisplayName = '';
@@ -1985,11 +2100,287 @@ function jumpToChainNode(chainName, nodeName, subpath) {
   setChainSelectionMode(true);
   setView('graph');
   const nodeSearchInput = $('#nodeSearchInput');
-  if (nodeSearchInput) nodeSearchInput.value = ($('#graphSearch')?.value || '').trim();
+  if (nodeSearchInput) nodeSearchInput.value = options.fromHistory ? '' : ($('#graphSearch')?.value || '').trim();
   nodeSearchScrollPending = true;
   renderGraph();
   setWorkbenchSection('graphSection');
   openDrawer(nodeName, subpath || '');
+}
+
+/* ===== 搜索框联想浮窗（首页 / 产业图谱共用） =====
+ * 第一层：输入框获得焦点（且无输入）时，展示历史搜索关键词 + 历史查看记录（最近 10 条，含产业图谱 / 产业环节）；
+ * 第二层：输入关键词时实时联想产业图谱与产业环节，标注类型，最多 10 条，并提示查看更多需补齐关键词或执行查询。
+ * 浮窗挂在 body 下、position: fixed 跟随输入框定位，避免被首页 hero 的 overflow: hidden 裁切。 */
+const SEARCH_ASSIST_LIMIT = 10;
+const SEARCH_ASSIST_KEYWORD_VISIBLE = 8;
+let searchAssistPanel = null;
+let searchAssistAnchor = null;
+let searchAssistExecute = null;
+let searchAssistItems = [];
+let searchAssistActive = -1;
+let searchAssistWired = false;
+
+function ensureSearchAssistPanel() {
+  if (searchAssistPanel) return searchAssistPanel;
+  const panel = document.createElement('div');
+  panel.className = 'search-assist-panel';
+  panel.id = 'searchAssistPanel';
+  panel.hidden = true;
+  panel.setAttribute('role', 'listbox');
+  // 点击浮窗内条目时不夺走输入框焦点，避免 blur 先把浮窗关掉
+  panel.addEventListener('mousedown', (event) => event.preventDefault());
+  // 点击浮窗内的关键词 / 查看记录 / 联想结果：按 data-assist-index 执行对应动作；清空按钮清空对应历史区域
+  panel.addEventListener('click', (event) => {
+    const clearTarget = event.target instanceof Element ? event.target.closest('[data-clear-history]') : null;
+    if (clearTarget) {
+      event.preventDefault();
+      event.stopPropagation();
+      const field = clearTarget.dataset.clearHistory === 'views' ? 'views' : 'keywords';
+      const history = readSearchHistory();
+      history[field] = [];
+      writeSearchHistory(history);
+      if (searchAssistAnchor) openSearchAssistPanel(searchAssistAnchor, searchAssistExecute);
+      return;
+    }
+    const target = event.target instanceof Element ? event.target.closest('[data-assist-index]') : null;
+    if (!target) return;
+    event.preventDefault();
+    runSearchAssistItem(Number(target.dataset.assistIndex));
+  });
+  document.body.appendChild(panel);
+  searchAssistPanel = panel;
+  return panel;
+}
+
+function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
+  const text = String(query || '').trim().toLowerCase();
+  if (!text) return [];
+  const chainSeen = new Set();
+  const chainItems = [];
+  getChainGroups(text).flatMap((group) => group.entries).forEach((entry) => {
+    if (!entry.name || chainSeen.has(entry.name)) return;
+    chainSeen.add(entry.name);
+    chainItems.push({ type: 'chain', kind: '产业图谱', name: entry.name, chain: entry.name });
+  });
+  chainItems.sort((a, b) => (a.name.toLowerCase().indexOf(text) - b.name.toLowerCase().indexOf(text)) || (a.name.length - b.name.length));
+  const nodeSeen = new Set();
+  const nodePrimary = [];
+  const nodeSecondary = [];
+  collectKeywordNodeHits(text).forEach((hit) => {
+    const key = `${hit.chainName}|${hit.nodeName}|${hit.displayName}`;
+    if (nodeSeen.has(key)) return;
+    nodeSeen.add(key);
+    const item = {
+      type: 'node',
+      kind: '产业环节',
+      name: hit.displayName,
+      chain: hit.chainName,
+      node: hit.nodeName,
+      subpath: hit.subpath || '',
+      breadcrumb: [hit.chainName, hit.stageTitle, hit.nodeName, ...(hit.subpath ? hit.subpath.split(' > ') : [])].filter(Boolean).join(' › ')
+    };
+    // 环节名称 / 细分路径直接命中优先，其次是一级环节名带出的整组环节
+    const direct = hit.displayName.toLowerCase().includes(text) || (hit.subpath || '').toLowerCase().includes(text);
+    (direct ? nodePrimary : nodeSecondary).push(item);
+  });
+  const merged = [...chainItems, ...nodePrimary, ...nodeSecondary].slice(0, limit);
+  return merged;
+}
+
+function renderSearchAssistHistory() {
+  const history = readSearchHistory();
+  const keywords = history.keywords.slice(0, SEARCH_HISTORY_KEYWORD_LIMIT);
+  const views = history.views.slice(0, SEARCH_HISTORY_VIEW_LIMIT);
+  searchAssistItems = [];
+  const keywordHtml = keywords.length
+    ? keywords.map((word) => {
+        // 每个关键词最多展示 8 个字符，超出部分用省略号表示（悬停 title 查看完整关键词）
+        const chars = [...word];
+        const label = chars.length > SEARCH_ASSIST_KEYWORD_VISIBLE
+          ? `${chars.slice(0, SEARCH_ASSIST_KEYWORD_VISIBLE).join('')}…`
+          : word;
+        searchAssistItems.push({ action: 'keyword', value: word });
+        return `<button class="search-assist-keyword" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(word)}">${escapeHtml(label)}</button>`;
+      }).join('')
+    : '<div class="search-assist-empty">暂无历史搜索关键词</div>';
+  const viewHtml = views.length
+    ? `<div class="search-assist-views">${views.map((item) => {
+        searchAssistItems.push({ action: 'view', item });
+        // 与联想结果同一形态：类型标签 + 名称 + 链路面包屑（产业图谱显示「查看产业图谱」）
+        const sub = item.type === 'node' ? searchViewPath(item) : '查看产业图谱';
+        return `<button class="search-assist-view" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'node' ? `${item.name} · ${sub}` : item.name)}"><em class="search-assist-kind is-${item.type === 'chain' ? 'chain' : 'node'}">${item.type === 'chain' ? '产业图谱' : '产业环节'}</em><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
+      }).join('')}</div>`
+    : '<div class="search-assist-empty">暂无查看记录，通过查询结果查看的产业图谱与产业环节会记录在这里</div>';
+  // 历史搜索关键词不再带标题：清空按钮以图标形式跟在第一排关键词后面（位置由 layoutSearchAssistKeywordClear 计算）
+  const keywordSectionHtml = keywords.length
+    ? `<div class="search-assist-keywords">${keywordHtml}<button class="search-assist-clear search-assist-keyword-clear" type="button" data-clear-history="keywords" title="清空历史搜索关键词" aria-label="清空历史搜索关键词"><svg class="ui-icon mini"><use href="#icon-trash"></use></svg></button></div>`
+    : '<div class="search-assist-empty">暂无历史搜索关键词</div>';
+  const clearIcon = '<svg class="ui-icon mini"><use href="#icon-trash"></use></svg>';
+  return `<div class="search-assist-scroll"><div class="search-assist-section">${keywordSectionHtml}</div><div class="search-assist-section"><div class="search-assist-title"><svg class="ui-icon mini"><use href="#icon-layers"></use></svg>历史查看记录${views.length ? `<button class="search-assist-clear" type="button" data-clear-history="views" title="清空历史查看记录" aria-label="清空历史查看记录">${clearIcon}</button>` : ''}</div>${viewHtml}</div></div>`;
+}
+
+// 关键词清空图标定位：固定放在第一行最右侧（关键词区右侧预留 30px，第一排不会延伸到图标下面）
+function layoutSearchAssistKeywordClear() {
+  const panel = searchAssistPanel;
+  if (!panel || panel.hidden) return;
+  const wrap = panel.querySelector('.search-assist-keywords');
+  const clearButton = wrap?.querySelector('.search-assist-keyword-clear');
+  if (!wrap || !clearButton) return;
+  const chips = [...wrap.querySelectorAll('.search-assist-keyword')];
+  if (!chips.length) return;
+  const firstTop = chips[0].offsetTop;
+  const firstRow = chips.filter((chip) => Math.abs(chip.offsetTop - firstTop) < 2);
+  const last = firstRow[firstRow.length - 1];
+  // 图标右边缘与「历史查看记录」标题右侧的清空图标对齐（同一右边界），贴第一行最右
+  clearButton.style.left = `${wrap.clientWidth - clearButton.offsetWidth}px`;
+  clearButton.style.top = `${last.offsetTop + (last.offsetHeight - clearButton.offsetHeight) / 2}px`;
+}
+
+function renderSearchAssistSuggestions(query) {
+  const text = String(query || '').trim();
+  const suggestions = collectSearchSuggestions(text);
+  const lower = text.toLowerCase();
+  searchAssistItems = [];
+  const listHtml = suggestions.length
+    ? `<div class="search-assist-suggests">${suggestions.map((item) => {
+        searchAssistItems.push({ action: 'suggest', item });
+        const sub = item.type === 'node' ? item.breadcrumb : '查看产业图谱';
+        return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.name)}"><em class="search-assist-kind is-${item.type === 'chain' ? 'chain' : 'node'}">${item.kind}</em><strong>${highlightChainKeyword(item.name, lower)}</strong><small>${escapeHtml(sub)}</small></button>`;
+      }).join('')}</div>`
+    : '<div class="search-assist-empty">暂无联想结果，可填写更完整的关键词，或点击「查询」查看完整检索结果</div>';
+  return `<div class="search-assist-scroll">${listHtml}</div><p class="search-assist-hint"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><span>联想最多展示 ${SEARCH_ASSIST_LIMIT} 条结果，并非全部结果；如需查看更精准的结果，请填写更完整的关键词，或执行查询查看完整内容。</span></p>`;
+}
+
+function positionSearchAssistPanel() {
+  const panel = searchAssistPanel;
+  if (!panel || panel.hidden || !searchAssistAnchor) return;
+  const input = searchAssistAnchor;
+  const anchorEl = input.id === 'homeQueryInput' ? input.closest('.home-query-box') : input.closest('.search-box');
+  const rect = (anchorEl || input).getBoundingClientRect();
+  const viewportW = window.innerWidth;
+  const viewportH = window.innerHeight;
+  if (rect.bottom < 0 || rect.top > viewportH) { closeSearchSuggestPanel(); return; }
+  const width = Math.max(Math.min(rect.width, viewportW - 16), 300);
+  const left = Math.max(8, Math.min(rect.left, viewportW - width - 8));
+  panel.style.width = `${Math.round(width)}px`;
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(rect.bottom + 6)}px`;
+  panel.style.maxHeight = `${Math.max(180, Math.round(viewportH - rect.bottom - 20))}px`;
+  layoutSearchAssistKeywordClear();
+}
+
+function openSearchAssistPanel(input, execute) {
+  if (!input) return;
+  const panel = ensureSearchAssistPanel();
+  searchAssistAnchor = input;
+  searchAssistExecute = execute || null;
+  const value = String(input.value || '').trim();
+  searchAssistActive = -1;
+  panel.dataset.mode = value ? 'suggest' : 'history';
+  panel.innerHTML = value ? renderSearchAssistSuggestions(value) : renderSearchAssistHistory();
+  panel.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  positionSearchAssistPanel();
+  layoutSearchAssistKeywordClear();
+}
+
+function closeSearchSuggestPanel() {
+  if (!searchAssistPanel) return;
+  if (searchAssistAnchor) searchAssistAnchor.setAttribute('aria-expanded', 'false');
+  searchAssistPanel.hidden = true;
+  searchAssistAnchor = null;
+  searchAssistItems = [];
+  searchAssistActive = -1;
+}
+
+function runSearchAssistItem(index) {
+  const entry = searchAssistItems[index];
+  const input = searchAssistAnchor;
+  if (!entry || !input) return;
+  if (entry.action === 'keyword') {
+    input.value = entry.value;
+    if (input.id === 'graphSearch') syncGraphSearchClear();
+    const execute = searchAssistExecute;
+    closeSearchSuggestPanel();
+    if (execute) execute();
+    return;
+  }
+  if (entry.action === 'suggest') {
+    const typed = String(input.value || '').trim();
+    if (typed) recordSearchKeyword(typed);
+    // 产业图谱查询框保留所选名称；首页检索框在跳转后清空，避免返回首页时残留
+    if (input.id === 'graphSearch') { input.value = entry.item.name; syncGraphSearchClear(); }
+    closeSearchSuggestPanel();
+    openSearchHistoryOrSuggest(entry.item);
+    if (input.id !== 'graphSearch') input.value = '';
+    return;
+  }
+  if (entry.action === 'view') {
+    closeSearchSuggestPanel();
+    input.value = '';
+    if (input.id === 'graphSearch') { syncGraphSearchClear(); renderGraph(); }
+    openSearchHistoryOrSuggest(entry.item, { fromHistory: true });
+  }
+}
+
+function bindSearchAssist(input, execute) {
+  if (!input) return;
+  input.setAttribute('autocomplete', 'off');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  const refresh = () => {
+    if (document.activeElement !== input) return;
+    if (input.id === 'graphSearch') syncGraphSearchClear();
+    openSearchAssistPanel(input, execute);
+  };
+  input.addEventListener('focus', refresh);
+  input.addEventListener('input', refresh);
+  input.addEventListener('click', refresh);
+  // 输入过程中失焦（如点击页面其它区域）关闭浮窗
+  input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) closeSearchSuggestPanel(); }, 100); });
+}
+
+// 键盘上下选择 / 回车确认 / Esc 关闭：capture 阶段监听，抢在输入框自身的回车查询之前执行
+function initSearchAssist() {
+  if (searchAssistWired) return;
+  searchAssistWired = true;
+  window.addEventListener('keydown', (event) => {
+    const input = event.target;
+    if (!input || (input.id !== 'graphSearch' && input.id !== 'homeQueryInput')) return;
+    if (!searchAssistPanel || searchAssistPanel.hidden || searchAssistAnchor !== input) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSearchSuggestPanel();
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!searchAssistItems.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      searchAssistActive = (searchAssistActive + delta + searchAssistItems.length) % searchAssistItems.length;
+      $$('[data-assist-index]', searchAssistPanel).forEach((el) => el.classList.toggle('is-active', Number(el.dataset.assistIndex) === searchAssistActive));
+      searchAssistPanel.querySelector(`[data-assist-index="${searchAssistActive}"]`)?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (event.key === 'Enter' && searchAssistActive >= 0 && searchAssistItems[searchAssistActive]) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      runSearchAssistItem(searchAssistActive);
+    }
+  }, true);
+  document.addEventListener('mousedown', (event) => {
+    if (!searchAssistPanel || searchAssistPanel.hidden) return;
+    if (searchAssistPanel.contains(event.target) || event.target === searchAssistAnchor) return;
+    closeSearchSuggestPanel();
+  });
+  window.addEventListener('resize', positionSearchAssistPanel);
+  window.addEventListener('scroll', (event) => {
+    if (!searchAssistPanel || searchAssistPanel.hidden) return;
+    if (event.target instanceof Node && searchAssistPanel.contains(event.target)) return;
+    positionSearchAssistPanel();
+  }, true);
 }
 
 // 企业是否在营：经营状态为在营 / 存续 / 开业视为在营，其余（注销、吊销、迁出等）视为非在营
@@ -2322,13 +2713,9 @@ function renderSearchChainBlock(hits, query) {
 function bindSearchChainBlock(container) {
   $$('.search-chain-item', container).forEach((button) => {
     button.addEventListener('click', () => {
-      if (!enterChainDetail(button.dataset.industry)) return;
-      searchDrilldown = null;
-      currentIndustry = button.dataset.industry;
-      currentChainDisplayName = '';
-      setChainSelectionMode(true);
-      renderGraph();
-      setWorkbenchSection('graphSection');
+      const keyword = ($('#graphSearch')?.value || '').trim();
+      if (keyword) recordSearchKeyword(keyword);
+      openChainFromSearch(button.dataset.industry);
     });
   });
 }
@@ -4153,6 +4540,7 @@ function setView(view) {
   if (view === 'ai-chain' && !requireAiChainPermission()) return;
   const meta = viewMeta[view];
   if (!meta) return;
+  window.dispatchEvent(new CustomEvent('wudu-view-change', { detail: { view } }));
   $$('.primary-nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === view));
   $$('.nav-dropdown-ai').forEach((item) => item.classList.toggle('active', view === 'ai' || view === 'ai-chain'));
   $$('[data-ai-subview]').forEach((item) => item.classList.toggle('active', item.dataset.aiSubview === view));
@@ -4874,8 +5262,13 @@ function init() {
     tab.addEventListener('click', () => setWorkbenchSection(tab.dataset.section));
   });
   $('#graphSearchButton').addEventListener('click', runGraphSearch);
-  $('#graphSearch').addEventListener('keydown', (event) => { if (event.key === 'Enter') runGraphSearch(); });
+  // 查询按钮：点击时若联想浮窗开着，先关闭再执行查询
+  $('#graphSearchButton').addEventListener('mousedown', (event) => { event.preventDefault(); });
+  $('#graphSearch').addEventListener('keydown', (event) => { if (event.key === 'Enter' && !(searchAssistPanel && !searchAssistPanel.hidden && searchAssistActive >= 0)) runGraphSearch(); });
   $('#graphSearch').addEventListener('input', syncGraphSearchClear);
+  // 搜索框联想浮窗：获得焦点展示历史搜索关键词与查看记录，输入关键词实时联想产业图谱 / 产业环节
+  initSearchAssist();
+  bindSearchAssist($('#graphSearch'), runGraphSearch);
   // 图谱详情的环节搜索：输入即高亮命中环节，回车滚动定位到首个命中
   $('#nodeSearchInput')?.addEventListener('input', applyGraphNodeHighlight);
   $('#nodeSearchInput')?.addEventListener('keydown', (event) => {
@@ -4948,6 +5341,7 @@ function init() {
   const submitHomeQuery = () => {
     const text = homeQueryInput.value.trim();
     if (!text) { showToast('请输入检索关键词'); homeQueryInput.focus(); return; }
+    closeSearchSuggestPanel();
     setView('graph');
     $('#graphSearch').value = text;
     syncGraphSearchClear();
@@ -4956,6 +5350,10 @@ function init() {
   };
   $('#homeQuerySend').addEventListener('click', submitHomeQuery);
   homeQueryInput.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitHomeQuery(); } });
+  // 首页检索框同样支持联想浮窗：焦点展示历史、输入实时联想
+  bindSearchAssist(homeQueryInput, submitHomeQuery);
+  // 切换视图 / 打开抽屉等场景关掉浮窗，避免浮窗停留在旧位置
+  window.addEventListener('wudu-view-change', closeSearchSuggestPanel);
   // 热门搜索：点击后填入关键词并直接执行全景检索
   $$('.home-hot-chip').forEach((chip) => chip.addEventListener('click', () => {
     homeQueryInput.value = chip.dataset.hotQuery || chip.textContent.trim();

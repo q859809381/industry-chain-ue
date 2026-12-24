@@ -135,6 +135,19 @@
       '.side-widget-trial svg{width:21px;height:21px;stroke:#fff;}',
       '.side-widget-trial:hover{color:#fff;background:linear-gradient(135deg,#45a0ff,#1d78ea);}',
       '.side-widget-trial + .side-widget-item{border-top:1px solid #eef3f7;}',
+      // 收起 / 展开：小屏时浮窗向右滑出，右侧边缘出现贴边长条按钮；点长条按钮浮窗向左滑回
+      '.side-widget-toggle{display:flex;align-items:center;justify-content:center;width:100%;padding:9px 0;border:0;border-top:1px solid #eef3f7;background:#fbfcfd;color:#8aa0b2;font:inherit;font-size:11px;font-weight:600;line-height:1;cursor:pointer;transition:color .2s ease,background .2s ease;}',
+      '.side-widget-toggle span{display:block;line-height:1;}',
+      '.side-widget-toggle:hover{color:#1e6f9f;background:#eef4fa;}',
+      '.side-widget{transition:transform .28s ease,opacity .28s ease,visibility .28s ease;}',
+      '.side-widget.is-collapsed{transform:translateY(-50%) translateX(calc(100% + 20px));opacity:0;visibility:hidden;pointer-events:none;}',
+      // 贴边长条按钮：收起后出现在右侧边缘，悬停微亮，点击向左展开浮窗
+      '.side-widget-tab{position:fixed;right:0;top:62%;transform:translateY(-50%) translateX(calc(100% + 10px));z-index:1240;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:30px;padding:14px 0;border:1px solid #1668d8;border-right:0;border-radius:10px 0 0 10px;background:linear-gradient(180deg,#2b8cf0,#1668d8);box-shadow:-4px 8px 22px rgba(16,34,51,.18);color:#fff;font:inherit;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:transform .28s ease,opacity .28s ease,visibility .28s ease,background .2s ease;}',
+      '.side-widget-tab.is-visible{transform:translateY(-50%) translateX(0);opacity:1;visibility:visible;pointer-events:auto;}',
+      '.side-widget-tab svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;}',
+      '.side-widget-tab span{writing-mode:vertical-rl;text-orientation:upright;font-size:12px;font-weight:600;letter-spacing:1px;line-height:1;}',
+      '.side-widget-tab:hover{background:linear-gradient(180deg,#45a0ff,#1d78ea);}',
+      '.side-widget-tab:focus-visible{outline:2px solid #7db3e3;outline-offset:2px;}',
       '</style>',
       '<div class="pay-dialog-layer" id="payDialogLayer" aria-hidden="true">',
       '<div class="pay-dialog" role="dialog" aria-modal="true" aria-labelledby="payDialogTitle">',
@@ -163,7 +176,11 @@
       '<a class="side-widget-item" href="tel:010-68321050"><span class="side-widget-bubble" aria-hidden="true"><span class="side-widget-bubble-icon"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span><small>咨询请拨打电话</small><strong>010-68321050</strong></span></span><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>电话咨询</span></a>',
       '<a class="side-widget-item" href="' + ONLINE_CONSULT_URL + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8 10h8M8 13.5h5"/></svg><span>在线咨询</span></a>',
       '<button type="button" class="side-widget-item side-widget-backtop" id="backTopButton" aria-label="返回顶部" title="返回顶部"><svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg><span>返回顶部</span></button>',
+      // 收起 / 展开：小屏时收起浮窗，避免遮挡左侧内容
+      '<button type="button" class="side-widget-toggle" id="sideWidgetToggle" aria-expanded="true" aria-controls="sideWidget" title="收起工具栏"><span>收起</span></button>',
       '</div>',
+      // 贴边长条按钮：收起后出现在右侧边缘，点击向左展开工具箱；耳机客服图标 + 竖排文案体现「试用及客服」
+      '<button type="button" class="side-widget-tab" id="sideWidgetTab" aria-controls="sideWidget" title="展开工具箱，试用及客服" aria-label="展开工具箱，试用及客服" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="2"/><rect x="17.5" y="13" width="4" height="6" rx="2"/><path d="M20 19a3 3 0 0 1-3 3h-3"/></svg><span>试用及客服</span></button>',
       // 头像菜单（点击头像或用户信息区进入个人中心，其余快捷功能保留在悬停菜单中）
       '<div class="account-menu" id="avatarMenu" role="menu" aria-hidden="true">',
       '<button type="button" class="account-menu-header account-menu-profile" data-account-action="profile" role="menuitem" title="进入个人中心"><span class="account-menu-avatar" id="menuAvatar">W</span><div><strong id="menuAccount">未登录</strong><small id="menuUserType">游客</small></div><svg class="ui-icon mini account-menu-header-caret"><use href="#icon-chevron-right"></use></svg></button>',
@@ -237,6 +254,29 @@
     // 这样企业清单抽屉打开时，浮窗可真正压到抽屉遮罩（z-index:30）下一层
     const sideWidget = document.getElementById('sideWidget');
     if (sideWidget) document.body.appendChild(sideWidget);
+    const sideWidgetTab = document.getElementById('sideWidgetTab');
+    if (sideWidgetTab) document.body.appendChild(sideWidgetTab);
+    // 右侧咨询工具栏收起 / 展开：小屏时浮窗向右滑出，右侧边缘出现贴边长条按钮；点长条按钮浮窗向左滑回。
+    // 收起只是当前页面的临时操作：默认始终展开，不恢复上次收起状态；同时清理旧版本遗留的状态键
+    const sideWidgetToggle = document.getElementById('sideWidgetToggle');
+    const setSideWidgetCollapsed = (collapsed) => {
+      if (!sideWidget) return;
+      sideWidget.classList.toggle('is-collapsed', collapsed);
+      if (sideWidgetTab) {
+        sideWidgetTab.classList.toggle('is-visible', collapsed);
+        sideWidgetTab.setAttribute('aria-hidden', String(!collapsed));
+        sideWidgetTab.setAttribute('tabindex', collapsed ? '0' : '-1');
+      }
+      sideWidgetToggle?.setAttribute('aria-expanded', String(!collapsed));
+    };
+    if (sideWidget) {
+      try { localStorage.removeItem('wudu-side-widget-collapsed'); } catch (error) { /* 忽略存储异常 */ }
+      setSideWidgetCollapsed(false);
+      sideWidgetToggle?.addEventListener('click', () => {
+        setSideWidgetCollapsed(!sideWidget.classList.contains('is-collapsed'));
+      });
+      sideWidgetTab?.addEventListener('click', () => setSideWidgetCollapsed(false));
+    }
 
     /* ---------- 免费试用：登录校验 → 申请试用页 ---------- */
     const TRIAL_CHAIN_LIMIT = 3; // 单个账号最多开通的试用产业链数量
