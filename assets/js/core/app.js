@@ -2036,6 +2036,11 @@ function searchViewPath(item) {
   const parts = [item.chain, item.node || item.name].filter(Boolean);
   return [...new Set(parts)].join(' › ');
 }
+// 企业查看记录的小字说明：按企业名称重算归属，保证与企业名称联想结果的小字一致（含旧历史记录）
+function companyHistorySubtext(item) {
+  const hit = collectKeywordCompanyHits(String(item.name || '').toLowerCase()).find((entry) => entry.company.name === item.name);
+  return hit ? companyHitSubtext(hit) : (item.path || '查看企业详情');
+}
 // 查看记录排序：产业环节在前（类型分组由 renderSearchAssistHistory 统一保证），同类按最近查看置顶
 
 // 从联想浮窗 / 历史记录点击进入产业图谱、产业环节或企业，都会在跳转前关闭浮窗
@@ -2155,6 +2160,15 @@ function ensureSearchAssistPanel() {
   return panel;
 }
 
+// 企业名称联想与历史查看记录共用的小字说明：所属产业链 · 经营状态 · 注册地址
+function companyHitSubtext(hit) {
+  const { company, assignments, onChain } = hit;
+  const chainNames = [...new Set((assignments || []).map((item) => item.chain))];
+  const chainSummary = chainNames.length > 1 ? `${chainNames[0]} 等 ${chainNames.length} 条链` : (chainNames[0] || '');
+  return [onChain ? (chainSummary || '上链企业') : '未上链企业', companyOperatingLabel(company), tidyCompanyAddress(company.registeredAddress)]
+    .filter(Boolean).join(' · ');
+}
+
 function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
   const text = String(query || '').trim().toLowerCase();
   if (!text) return [];
@@ -2191,14 +2205,13 @@ function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
   if (primary.length) return primary.slice(0, limit);
   // 第二步：第一步无图谱/环节命中时，回退到企业名称联想；
   // 直接复用 collectKeywordCompanyHits，保证展示顺序与点击「查询」后的企业排序一致
-  return collectKeywordCompanyHits(text).slice(0, limit).map((hit) => {
-    const { company, assignments, onChain } = hit;
-    const chainNames = [...new Set(assignments.map((item) => item.chain))];
-    const chainSummary = chainNames.length > 1 ? `${chainNames[0]} 等 ${chainNames.length} 条链` : (chainNames[0] || '');
-    const sub = [onChain ? (chainSummary || '上链企业') : '未上链企业', companyOperatingLabel(company), tidyCompanyAddress(company.registeredAddress)]
-      .filter(Boolean).join(' · ');
-    return { type: 'company', kind: SEARCH_ASSIST_KIND_LABEL.company, name: company.name, company: company.name, breadcrumb: sub };
-  });
+  return collectKeywordCompanyHits(text).slice(0, limit).map((hit) => ({
+    type: 'company',
+    kind: SEARCH_ASSIST_KIND_LABEL.company,
+    name: hit.company.name,
+    company: hit.company.name,
+    breadcrumb: companyHitSubtext(hit)
+  }));
 }
 
 function renderSearchAssistHistory() {
@@ -2223,7 +2236,7 @@ function renderSearchAssistHistory() {
         // 与联想结果同一形态：类型标签 + 名称 + 链路面包屑（产业图谱显示「查看产业图谱」）
         const kindClass = item.type === 'company' ? 'company' : (item.type === 'chain' ? 'chain' : 'node');
         const kindLabel = SEARCH_ASSIST_KIND_LABEL[item.type] || '环节';
-        const sub = item.type === 'chain' ? '查看产业图谱' : (item.type === 'company' ? (item.path || '查看企业详情') : searchViewPath(item));
+        const sub = item.type === 'chain' ? '查看产业图谱' : (item.type === 'company' ? companyHistorySubtext(item) : searchViewPath(item));
         return `<button class="search-assist-view" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'chain' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${kindLabel}</em><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
       }).join('')}</div>`
     : '<div class="search-assist-empty">暂无查看记录，通过查询结果查看的产业图谱、产业环节与企业会记录在这里</div>';
@@ -4721,11 +4734,11 @@ function openCompanyDetailRecord(record, scope = '') {
     return;
   }
   if (!window.CompanyDetail) { showToast('企业详情模块未加载，请刷新后重试'); return; }
-  // 点击访问过的企业计入搜索框「历史查看记录」，与产业图谱、产业环节查看记录统一展示
+  // 点击访问过的企业计入搜索框「历史查看记录」，小字说明与企业名称联想结果保持一致
   const chainTag = record.node && record.node !== '暂未上链' ? '上链企业' : '未上链企业';
   recordSearchView('company', {
     name: record.name,
-    path: [chainTag, companyOperatingLabel(record), tidyCompanyAddress(record.registeredAddress)].filter(Boolean).join(' · ')
+    path: companyHistorySubtext({ name: record.name, path: [chainTag, companyOperatingLabel(record), tidyCompanyAddress(record.registeredAddress)].filter(Boolean).join(' · ') })
   });
   const activePanel = $('.view-panel.active');
   const activeView = activePanel?.dataset.panel || 'graph';
