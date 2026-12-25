@@ -2339,6 +2339,9 @@ body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height:
 .search-assist-suggest:hover strong, .search-assist-suggest.is-active strong { color: #1d5fa8; }
 .search-assist-hint { display: flex; align-items: flex-start; gap: 6px; flex: 0 0 auto; margin: 0; padding: 9px 12px 10px; border-top: 1px solid #edf2f6; background: #f8fbfd; color: #7d95a8; font-size: 11px; line-height: 1.6; }
 .search-assist-hint .ui-icon { flex: 0 0 auto; margin-top: 2px; color: #93aebf; }
+/* 企业回退联想置顶说明：与「企业」标签同色系，固定展示在列表上方 */
+.search-assist-hint.is-top { border-top: 0; border-bottom: 1px solid #f2e2c4; background: #fdf8ee; color: #8a5a0f; }
+.search-assist-hint.is-top .ui-icon { color: #c88f34; }
 
 /* 搜索无匹配时的空状态提示：撑满剩余高度，把企业推荐区推到面板底部 */
 .chain-picker-empty { display: grid; place-content: center; justify-items: center; gap: 8px; flex: 1 1 auto; min-height: 300px; padding: 40px 20px; text-align: center; }

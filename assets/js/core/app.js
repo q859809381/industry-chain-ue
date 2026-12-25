@@ -2261,10 +2261,15 @@ function renderSearchAssistSuggestions(query) {
         return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'company' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${item.kind}</em><strong>${highlightChainKeyword(item.name, lower)}</strong><small>${escapeHtml(sub)}</small></button>`;
       }).join('')}</div>`
     : '<div class="search-assist-empty">暂无联想结果，可填写更完整的关键词，或点击「查询」查看完整检索结果</div>';
-  const hint = suggestions.length && suggestions[0].type === 'company'
-    ? `未匹配到产业图谱或产业环节，已按企业名称联想，最多展示 ${SEARCH_ASSIST_LIMIT} 条，顺序与点击「查询」后的企业排序一致；如需查看全部结果，请执行查询。`
+  const isCompanyFallback = suggestions.length > 0 && suggestions[0].type === 'company';
+  const hint = isCompanyFallback
+    ? `未匹配到产业图谱或产业环节，已按企业名称联想，最多展示 ${SEARCH_ASSIST_LIMIT} 条，如需全部结果，请执行查询。`
     : `联想最多展示 ${SEARCH_ASSIST_LIMIT} 条结果，并非全部结果；如需查看更精准的结果，请填写更完整的关键词，或执行查询查看完整内容。`;
-  return `<div class="search-assist-scroll">${listHtml}</div><p class="search-assist-hint"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><span>${hint}</span></p>`;
+  const hintHtml = `<p class="search-assist-hint${isCompanyFallback ? ' is-top' : ''}"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><span>${hint}</span></p>`;
+  // 企业名称回退联想时把说明放到结果列表顶部，让用户第一眼就看到这是按企业名称匹配的结果
+  return isCompanyFallback
+    ? `${hintHtml}<div class="search-assist-scroll">${listHtml}</div>`
+    : `<div class="search-assist-scroll">${listHtml}</div>${hintHtml}`;
 }
 
 function positionSearchAssistPanel() {
