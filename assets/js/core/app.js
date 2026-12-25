@@ -1981,8 +1981,8 @@ function bindSearchNodeBlock(container) {
   });
 }
 
-// 记录「通过关键词查询结果」打开的产业图谱 / 产业环节，供搜索框历史查看记录使用。
-// 只有从检索结果（图谱行 / 环节行 / 联想结果）进入才记录；非查询方式（首页产业标签、卡片挑选等）不记录。
+// 记录「通过检索结果 / 联想结果」打开的产业图谱、产业环节与企业，供搜索框历史查看记录使用。
+// 图谱与环节从检索结果进入时记录；企业则在真正打开企业详情时记录（检索企业行、企业推荐卡片、联想结果、清单与抽屉等）。
 const SEARCH_HISTORY_STORAGE = 'wudu-graph-search-history';
 const SEARCH_HISTORY_VIEW_LIMIT = 10;
 const SEARCH_HISTORY_KEYWORD_LIMIT = 12;
@@ -1992,7 +1992,7 @@ function readSearchHistory() {
     const parsed = JSON.parse(localStorage.getItem(SEARCH_HISTORY_STORAGE) || 'null');
     const keywords = Array.isArray(parsed?.keywords) ? parsed.keywords.filter((item) => typeof item === 'string' && item.trim()) : [];
     const views = Array.isArray(parsed?.views)
-      ? parsed.views.filter((item) => item && item.type && item.name).map((item) => ({ type: item.type, name: String(item.name), chain: String(item.chain || item.name), node: String(item.node || ''), subpath: String(item.subpath || ''), path: String(item.path || '') }))
+      ? parsed.views.filter((item) => item && item.type && item.name).map((item) => ({ type: item.type, name: String(item.name), chain: String(item.chain || ''), node: String(item.node || ''), subpath: String(item.subpath || ''), path: String(item.path || '') }))
       : [];
     return { keywords, views };
   } catch (error) {
@@ -2019,7 +2019,7 @@ function recordSearchView(type, payload) {
   const record = {
     type,
     name,
-    chain: String(payload.chain || name),
+    chain: String(payload.chain || ''),
     node: String(payload.node || ''),
     subpath: String(payload.subpath || ''),
     // 产业环节记录展示用的链路面包屑（链名 › 一级环节 › 二级环节 › 细分路径…）
@@ -2038,10 +2038,11 @@ function searchViewPath(item) {
 }
 // 查看记录排序：产业环节在前（类型分组由 renderSearchAssistHistory 统一保证），同类按最近查看置顶
 
-// 从联想浮窗 / 历史记录点击进入产业图谱或产业环节，都会在跳转前关闭浮窗
+// 从联想浮窗 / 历史记录点击进入产业图谱、产业环节或企业，都会在跳转前关闭浮窗
 function openSearchHistoryOrSuggest(item, options = {}) {
   closeSearchSuggestPanel();
   if (item.type === 'chain') return openChainFromSearch(item.name, item.chain || item.name);
+  if (item.type === 'company') return openCompanyDetailRecord(findCompanyRecord(item.company || item.name));
   const breadcrumb = item.breadcrumb || (item.path ? item.path.split('›').map((part) => part.trim()).filter(Boolean).join(' › ') : '');
   return jumpToChainNode(item.chain || item.name, item.node || item.name, item.subpath || '', {
     fromSearch: true,
@@ -2219,10 +2220,12 @@ function renderSearchAssistHistory() {
     ? `<div class="search-assist-views">${views.map((item) => {
         searchAssistItems.push({ action: 'view', item });
         // 与联想结果同一形态：类型标签 + 名称 + 链路面包屑（产业图谱显示「查看产业图谱」）
-        const sub = item.type === 'node' ? searchViewPath(item) : '查看产业图谱';
-        return `<button class="search-assist-view" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'node' ? `${item.name} · ${sub}` : item.name)}"><em class="search-assist-kind is-${item.type === 'chain' ? 'chain' : 'node'}">${item.type === 'chain' ? '产业图谱' : '产业环节'}</em><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
+        const kindClass = item.type === 'company' ? 'company' : (item.type === 'chain' ? 'chain' : 'node');
+        const kindLabel = item.type === 'company' ? '企业' : (item.type === 'chain' ? '产业图谱' : '产业环节');
+        const sub = item.type === 'chain' ? '查看产业图谱' : (item.type === 'company' ? (item.path || '查看企业详情') : searchViewPath(item));
+        return `<button class="search-assist-view" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'chain' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${kindLabel}</em><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
       }).join('')}</div>`
-    : '<div class="search-assist-empty">暂无查看记录，通过查询结果查看的产业图谱与产业环节会记录在这里</div>';
+    : '<div class="search-assist-empty">暂无查看记录，通过查询结果查看的产业图谱、产业环节与企业会记录在这里</div>';
   // 历史搜索关键词不再带标题：清空按钮以图标形式跟在第一排关键词后面（位置由 layoutSearchAssistKeywordClear 计算）
   const keywordSectionHtml = keywords.length
     ? `<div class="search-assist-keywords">${keywordHtml}<button class="search-assist-clear search-assist-keyword-clear" type="button" data-clear-history="keywords" title="清空历史搜索关键词" aria-label="清空历史搜索关键词"><svg class="ui-icon mini"><use href="#icon-trash"></use></svg></button></div>`
@@ -2330,9 +2333,9 @@ function runSearchAssistItem(index) {
     const typed = String(input.value || '').trim();
     if (typed) recordSearchKeyword(typed);
     closeSearchSuggestPanel();
+    // 第二步企业名称联想：点击效果与查询结果中的企业一致，打开企业详情
     if (entry.item.type === 'company') {
-      // 第二步企业名称联想：点击效果与查询结果中的企业一致，打开企业详情
-      openCompanyDetailRecord(findCompanyRecord(entry.item.company));
+      openSearchHistoryOrSuggest(entry.item);
       if (input.id !== 'graphSearch') input.value = '';
       return;
     }
@@ -4716,6 +4719,12 @@ function openCompanyDetailRecord(record, scope = '') {
     return;
   }
   if (!window.CompanyDetail) { showToast('企业详情模块未加载，请刷新后重试'); return; }
+  // 点击访问过的企业计入搜索框「历史查看记录」，与产业图谱、产业环节查看记录统一展示
+  const chainTag = record.node && record.node !== '暂未上链' ? '上链企业' : '未上链企业';
+  recordSearchView('company', {
+    name: record.name,
+    path: [chainTag, companyOperatingLabel(record), tidyCompanyAddress(record.registeredAddress)].filter(Boolean).join(' · ')
+  });
   const activePanel = $('.view-panel.active');
   const activeView = activePanel?.dataset.panel || 'graph';
   companyDetailOrigin.view = activeView === 'company-detail' ? 'graph' : activeView;
