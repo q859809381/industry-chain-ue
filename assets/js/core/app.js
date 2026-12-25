@@ -2115,6 +2115,7 @@ function jumpToChainNode(chainName, nodeName, subpath, options = {}) {
  * 浮窗挂在 body 下、position: fixed 跟随输入框定位，避免被首页 hero 的 overflow: hidden 裁切。 */
 const SEARCH_ASSIST_LIMIT = 10;
 const SEARCH_ASSIST_KEYWORD_VISIBLE = 8;
+const SEARCH_ASSIST_KIND_LABEL = { chain: '图谱', node: '环节', company: '企业' };
 let searchAssistPanel = null;
 let searchAssistAnchor = null;
 let searchAssistExecute = null;
@@ -2162,7 +2163,7 @@ function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
   getChainGroups(text).flatMap((group) => group.entries).forEach((entry) => {
     if (!entry.name || chainSeen.has(entry.name)) return;
     chainSeen.add(entry.name);
-    chainItems.push({ type: 'chain', kind: '产业图谱', name: entry.name, chain: entry.name });
+    chainItems.push({ type: 'chain', kind: SEARCH_ASSIST_KIND_LABEL.chain, name: entry.name, chain: entry.name });
   });
   chainItems.sort((a, b) => (a.name.toLowerCase().indexOf(text) - b.name.toLowerCase().indexOf(text)) || (a.name.length - b.name.length));
   const nodeSeen = new Set();
@@ -2174,7 +2175,7 @@ function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
     nodeSeen.add(key);
     const item = {
       type: 'node',
-      kind: '产业环节',
+      kind: SEARCH_ASSIST_KIND_LABEL.node,
       name: hit.displayName,
       chain: hit.chainName,
       node: hit.nodeName,
@@ -2196,7 +2197,7 @@ function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
     const chainSummary = chainNames.length > 1 ? `${chainNames[0]} 等 ${chainNames.length} 条链` : (chainNames[0] || '');
     const sub = [onChain ? (chainSummary || '上链企业') : '未上链企业', companyOperatingLabel(company), tidyCompanyAddress(company.registeredAddress)]
       .filter(Boolean).join(' · ');
-    return { type: 'company', kind: '企业', name: company.name, company: company.name, breadcrumb: sub };
+    return { type: 'company', kind: SEARCH_ASSIST_KIND_LABEL.company, name: company.name, company: company.name, breadcrumb: sub };
   });
 }
 
@@ -2221,7 +2222,7 @@ function renderSearchAssistHistory() {
         searchAssistItems.push({ action: 'view', item });
         // 与联想结果同一形态：类型标签 + 名称 + 链路面包屑（产业图谱显示「查看产业图谱」）
         const kindClass = item.type === 'company' ? 'company' : (item.type === 'chain' ? 'chain' : 'node');
-        const kindLabel = item.type === 'company' ? '企业' : (item.type === 'chain' ? '产业图谱' : '产业环节');
+        const kindLabel = SEARCH_ASSIST_KIND_LABEL[item.type] || '环节';
         const sub = item.type === 'chain' ? '查看产业图谱' : (item.type === 'company' ? (item.path || '查看企业详情') : searchViewPath(item));
         return `<button class="search-assist-view" type="button" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'chain' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${kindLabel}</em><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(sub)}</small></button>`;
       }).join('')}</div>`
@@ -2261,7 +2262,8 @@ function renderSearchAssistSuggestions(query) {
         searchAssistItems.push({ action: 'suggest', item });
         const sub = item.type === 'chain' ? '查看产业图谱' : item.breadcrumb;
         const kindClass = item.type === 'company' ? 'company' : (item.type === 'chain' ? 'chain' : 'node');
-        return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'company' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${item.kind}</em><strong>${highlightChainKeyword(item.name, lower)}</strong><small>${escapeHtml(sub)}</small></button>`;
+        const kindLabel = SEARCH_ASSIST_KIND_LABEL[item.type] || item.kind;
+        return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'company' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${kindLabel}</em><strong>${highlightChainKeyword(item.name, lower)}</strong><small>${escapeHtml(sub)}</small></button>`;
       }).join('')}</div>`
     : '<div class="search-assist-empty">暂无联想结果，可填写更完整的关键词，或点击「查询」查看完整检索结果</div>';
   const isCompanyFallback = suggestions.length > 0 && suggestions[0].type === 'company';
