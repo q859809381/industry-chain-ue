@@ -2776,8 +2776,8 @@ function renderChainPicker(profile) {
       const keyword = ($('#graphSearch')?.value || '').trim();
       const companyHits = collectKeywordCompanyHits(query);
       const suggestionHtml = renderKeywordSuggestions(query);
-      const emptyCopy = `<strong>未找到与“${escapeHtml(keyword)}”直接匹配的产业链或产业环节</strong>${suggestionHtml ? '<p class="chain-picker-empty-sub">以下为部分关键词匹配的产业环节，您可以继续查看。</p>' : ''}${suggestionHtml}`;
-      groupsContainer.innerHTML = `<div class="chain-picker-empty">${emptyCopy}</div>` + renderCompanyRecommendCards(companyHits, query);
+      const emptyCopy = `<strong>未找到与“${escapeHtml(keyword)}”直接匹配的产业链或产业环节</strong>${suggestionHtml ? '<p class="chain-picker-empty-sub">以下为部分关键词匹配的产业环节，您可以继续查看。</p>' : ''}`;
+      groupsContainer.innerHTML = `<div class="chain-picker-empty">${emptyCopy}</div>${suggestionHtml}` + renderCompanyRecommendCards(companyHits, query);
       bindKeywordSuggestions(groupsContainer);
       bindCompanyRecommendCards(groupsContainer);
     } else if (query) {

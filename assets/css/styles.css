@@ -2343,13 +2343,13 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .search-assist-hint.is-top { border-top: 0; border-bottom: 1px solid #f2e2c4; background: #fdf8ee; color: #8a5a0f; }
 .search-assist-hint.is-top .ui-icon { color: #c88f34; }
 
-/* 搜索无直接匹配时的独立信息块：浅灰圆角卡片，提示语与关键词匹配结果同处一块，与下方企业推荐明确分离 */
+/* 搜索无直接匹配时：空态提示与关键词匹配结果各自独立成块，与下方企业推荐明确分离 */
 .chain-picker-groups:has(.chain-picker-empty) { gap: 0; }
-.chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 18px; padding: 18px 18px 20px; border: 1px solid #eef2f6; border-radius: 8px; background: #f7f9fb; text-align: left; }
+.chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 14px; padding: 16px 18px 18px; border: 1px solid #eef2f6; border-radius: 8px; background: #f7f9fb; text-align: left; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
 .chain-picker-empty-sub { margin: 0; color: #6d8597; font-size: 12px; }
-/* 分词推荐热词：整体无直接命中时，按分词结果给出可点击的图谱 / 环节名称 */
-.search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; margin-top: 4px; }
+/* 分词推荐热词：独立浅灰圆角块，整体无直接命中时按分词结果给出可点击的图谱 / 环节名称 */
+.search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; margin: 0 0 18px; padding: 16px 18px 18px; border: 1px solid #eef2f6; border-radius: 8px; background: #f7f9fb; }
 .search-suggest-head { display: inline-flex; align-items: center; gap: 5px; color: #4f6d82; font-size: 12.5px; font-weight: 600; }
 .search-suggest-list { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; width: 100%; }
 .search-suggest-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e2e8ee; border-radius: 4px; background: #fff; color: #3b5a70; font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
