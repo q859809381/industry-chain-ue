@@ -2711,6 +2711,30 @@ function companyChainPopoverGroups(hit) {
   });
   return groups;
 }
+// 企业详情「所属产业」复用企业列表的图谱文案与左右分栏浮窗：按企业名称汇总全部上链归属
+function companyGraphOverview(companyOrName) {
+  const name = typeof companyOrName === 'string' ? companyOrName : companyOrName?.name;
+  const assignments = [];
+  if (name) {
+    Object.keys(industryProfiles).forEach((chainName) => {
+      (getChainSearchIndex(chainName).companies || []).forEach((company) => {
+        if (company.name !== name) return;
+        if (!assignments.some((item) => item.chain === chainName && item.node === company.node)) {
+          assignments.push({ chain: chainName, node: company.node });
+        }
+      });
+    });
+  }
+  const chainNames = [...new Set(assignments.map((item) => item.chain))];
+  const summary = chainNames.length === 1
+    ? chainNames[0]
+    : (chainNames.length > 1 ? `${chainNames.slice(0, 2).join('、')}等 ${chainNames.length} 条链` : '');
+  return { summary, groups: companyChainPopoverGroups({ assignments }) };
+}
+window.WuduCompanyGraph = {
+  overview: companyGraphOverview,
+  trigger: (label, title, groups) => renderPopoverTrigger(escapeHtml(label), title, [], { wide: true, className: 'company-detail-graph', groups })
+};
 function renderCompanyRecommendCards(hits, query) {
   if (!hits.length) return '';
   const onChainTotal = hits.filter((hit) => hit.onChain).length;

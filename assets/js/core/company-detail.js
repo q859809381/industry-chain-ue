@@ -1634,9 +1634,19 @@ window.addEventListener("resize", () => syncDetailExpandables());
     fillField('site', CTX.site);
     fillField('address', CTX.address);
     fillField('industry', CTX.industry);
-    fillField('path', CTX.path);
     fillField('stage', CTX.stage);
     fillField('node', CTX.node);
+    // 所属产业：与企业推荐列表「图谱」字段一致，点击/悬浮按产业链切换查看企业上链环节
+    const graphField = document.querySelector('[data-company-field="graph"]');
+    if (graphField) {
+      const info = typeof window.WuduCompanyGraph?.overview === 'function'
+        ? window.WuduCompanyGraph.overview(CTX.raw)
+        : { summary: '', groups: [] };
+      const label = `图谱：${info.summary || '暂未上链'}`;
+      graphField.innerHTML = info.groups.length
+        ? window.WuduCompanyGraph.trigger(label, '企业所在图谱与环节', info.groups)
+        : escapeDetailHtml(label);
+    }
 
     const introText = document.getElementById('companyDetailIntroText');
     if (introText) {

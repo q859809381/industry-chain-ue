@@ -61,6 +61,8 @@
 .company-summary-grid dl > div { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 9px; min-height: 29px; }
 .company-summary-grid dt { color: #8792a5; font-size: 12px; white-space: nowrap; }
 .company-summary-grid dd { min-width: 0; margin: 0; overflow: hidden; color: #354258; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.company-summary-grid .company-detail-graph { color: #2f6db3; }
+.company-summary-grid .company-detail-graph:hover { color: #144d8f; border-bottom-color: #2f6db3; }
 .company-summary-grid a { color: var(--brand); }
 .summary-more { margin-left: 5px; padding: 2px 5px; color: var(--brand); background: #f1f4ff; border: 1px solid #d2d9ff; border-radius: 2px; font-size: 10px; }
 .company-intro { display: flex; align-items: flex-start; gap: 3px; min-height: 46px; margin: 0 22px 18px; padding: 12px 13px; color: #526078; background: #f7f9fd; font-size: 12px; line-height: 1.55; }
