@@ -5289,7 +5289,7 @@ function initCellPopovers() {
     // 上链结果浮窗：左侧为产业链列表（默认选中第一条，名称过长省略），右侧展示所选产业链全称与其下企业上链环节（可滚动）
     const renderGroupTabs = () => {
       const chains = groups.map((group, index) => `<button class="cell-popover-chain${index === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" title="${escapeHtml(group.chain || '')}" data-popover-tab="${index}"><span class="cell-popover-chain-name">${escapeHtml(group.chain || '')}</span><small>${(group.items || []).length}</small></button>`).join('');
-      const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><div class="cell-popover-detail-head"><b>${escapeHtml(group.chain || '')}</b><small>共 ${(group.items || []).length} 个环节</small></div><div class="cell-popover-node-list"><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div></div>`).join('');
+      const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><div class="cell-popover-detail-head"><b>${escapeHtml(group.chain || '')}</b><button class="cell-popover-jump" type="button" data-popover-jump-chain="${escapeHtml(group.chain || '')}" title="进入该产业链图谱查看完整图谱"><span>查看图谱</span><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></button></div><div class="cell-popover-node-list"><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div></div>`).join('');
       return `<div class="cell-popover-split"><div class="cell-popover-chains" role="tablist">${chains}</div><div class="cell-popover-detail"><div class="cell-popover-panels">${panels}</div><div class="cell-popover-scrollhint" hidden></div></div></div>`;
     };
     const bodyHtml = groups.length
@@ -5357,6 +5357,24 @@ function initCellPopovers() {
       return;
     }
     const link = event.target.closest('[data-popover-chain]');
+    // 进入所选产业链图谱（不展开具体环节抽屉）
+    const jump = event.target.closest('[data-popover-jump-chain]');
+    if (jump) {
+      event.preventDefault();
+      event.stopPropagation();
+      const chainName = jump.dataset.popoverJumpChain;
+      if (!chainName || !enterChainDetail(chainName)) return;
+      hide();
+      searchDrilldown = null;
+      currentIndustry = chainName;
+      currentChainDisplayName = '';
+      chainSelectionActive = true;
+      setChainSelectionMode(true);
+      setView('graph');
+      renderGraph();
+      setWorkbenchSection('graphSection');
+      return;
+    }
     if (!link) return;
     event.preventDefault();
     event.stopPropagation();

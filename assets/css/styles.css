@@ -767,9 +767,12 @@ h1, h2, h3, p { margin: 0; }
 .cell-popover-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .cell-popover-panel[hidden] { display: none; }
 /* 右侧顶部展示所选产业链完整名称，避免左侧名称截断后看不全 */
-.cell-popover-detail-head { flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #eef4f9; }
-.cell-popover-detail-head b { min-width: 0; color: #24485f; font-size: 11.5px; font-weight: 700; line-height: 1.45; word-break: break-word; }
-.cell-popover-detail-head small { flex: 0 0 auto; color: #8ba4b8; font-size: 10px; }
+.cell-popover-detail-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #eef4f9; }
+.cell-popover-detail-head b { flex: 1 1 auto; min-width: 0; color: #24485f; font-size: 11.5px; font-weight: 700; line-height: 1.45; word-break: break-word; }
+.cell-popover-jump { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px 3px 9px; border: 1px solid #b9d8f2; border-radius: 4px; background: #eef6fd; color: #1d5fa8; font-family: inherit; font-size: 10.5px; line-height: 1.4; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.cell-popover-jump:hover { border-color: #8fbfe8; background: #e1eefb; }
+.cell-popover-jump:focus-visible { outline: 2px solid #7db3e3; outline-offset: 1px; }
+.cell-popover-jump .ui-icon { width: 10px; height: 10px; }
 /* 列表项带 6px 负外边距做悬浮底色，容器用等量内边距抵消，避免出现横向滚动条 */
 .cell-popover-node-list { flex: 1 1 auto; min-height: 0; max-height: min(200px, calc(100vh - 160px)); margin: 0 -6px; padding: 0 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .cell-popover-chains::-webkit-scrollbar, .cell-popover-node-list::-webkit-scrollbar { width: 6px; }
