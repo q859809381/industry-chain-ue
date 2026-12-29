@@ -2191,9 +2191,10 @@ html, body { overflow-x: hidden; }
 
 /* Picker mode: 长页面自然流展示，除顶部导航外全部随页面滚动，滚动条贴窗口右侧 */
 body.picker-mode #graphView.active { overflow: visible; min-height: 100%; }
-/* 通用底栏贴底：始终贴在可视区底部，内容超出时随页面自然滚动 */
-body.picker-mode #graphView .site-footer { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
-body.picker-mode #graphView.active > .chain-selector-panel { margin-bottom: 33px; }
+/* 底栏位于页面最末端自然流中：内容不足一屏时推到视口底部，滚动到底时紧贴内容容器底部无留白，滚动中不悬浮 */
+body.picker-mode .page-wrap { padding-bottom: 0; }
+body.picker-mode #graphView .site-footer { margin-top: auto; }
+body.picker-mode #graphView.active > .chain-selector-panel { margin-bottom: 46px; }
 body.picker-mode .chain-selector-panel { flex: 0 0 auto; min-height: 0; display: block; }
 body.picker-mode .chain-picker-view { flex: 0 0 auto; min-height: 0; display: block; }
 body.picker-mode .chain-picker-layout { flex: 0 0 auto; min-height: 0; grid-template-rows: auto; }
