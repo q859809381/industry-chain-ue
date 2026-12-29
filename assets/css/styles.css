@@ -2343,8 +2343,9 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .search-assist-hint.is-top { border-top: 0; border-bottom: 1px solid #f2e2c4; background: #fdf8ee; color: #8a5a0f; }
 .search-assist-hint.is-top .ui-icon { color: #c88f34; }
 
-/* 搜索无匹配时的空状态提示：紧凑展示、内容统一左对齐 */
-.chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; flex: 0 0 auto; min-height: 0; padding: 24px 4px 18px; text-align: left; }
+/* 搜索无匹配时的空状态提示：紧凑展示、内容左对齐，上下与左侧留白一致 */
+.chain-picker-groups:has(.chain-picker-empty) { gap: 0; }
+.chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; flex: 0 0 auto; min-height: 0; padding: 6px 4px 20px; text-align: left; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
 /* 分词推荐热词：整体无命中时，按分词结果给出可点击的图谱 / 环节名称 */
 .search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
@@ -2356,7 +2357,7 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .search-suggest-chip:hover { border-color: #8cbde6; background: #e9f3fe; color: #1d5fa8; }
 .search-suggest-chip:hover .ui-icon { color: #2c6fb5; }
 /* 第二步回退检索：图谱/环节无命中时，以列表行形式展示名称匹配的企业推荐 */
-.company-recommend { margin: 0 0 2px; padding: 14px 4px 0; }
+.company-recommend { margin: 0 0 2px; padding: 0 4px; }
 .company-recommend-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-left: 9px; border-left: 3px solid #a76a12; }
 .company-recommend-head strong { color: #24485f; font-size: 14px; }
 .company-recommend-head small { padding: 2px 9px; border-radius: 10px; background: #fdf1dd; color: #8a5a0f; font-size: 12px; font-weight: 600; letter-spacing: .2px; }
