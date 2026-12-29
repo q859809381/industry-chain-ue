@@ -2356,7 +2356,7 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .search-suggest-chip:hover { border-color: #8cbde6; background: #e9f3fe; color: #1d5fa8; }
 .search-suggest-chip:hover .ui-icon { color: #2c6fb5; }
 /* 第二步回退检索：图谱/环节无命中时，以列表行形式展示名称匹配的企业推荐 */
-.company-recommend { margin: 0 0 2px; padding: 14px 4px 0; border-top: 1px solid #eaf0f5; }
+.company-recommend { margin: 0 0 2px; padding: 14px 4px 0; }
 .company-recommend-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-left: 9px; border-left: 3px solid #a76a12; }
 .company-recommend-head strong { color: #24485f; font-size: 14px; }
 .company-recommend-head small { padding: 2px 9px; border-radius: 10px; background: #fdf1dd; color: #8a5a0f; font-size: 12px; font-weight: 600; letter-spacing: .2px; }
