@@ -2586,12 +2586,12 @@ function collectKeywordSuggestions(query, limit = 8) {
     .slice(0, limit);
 }
 
-const SUGGEST_KIND_ICON = { '产业图谱': 'icon-map', '产业环节': 'icon-layers' };
+const SUGGEST_KIND_SHORT = { '产业图谱': '图谱', '产业环节': '环节' };
 function renderKeywordSuggestions(query) {
   const suggestions = collectKeywordSuggestions(query);
   if (!suggestions.length) return '';
-  const chips = suggestions.map((item) => `<button class="search-suggest-chip" type="button" data-suggest="${escapeHtml(item.value)}" title="${escapeHtml(item.kind)}"><svg class="ui-icon mini"><use href="#${SUGGEST_KIND_ICON[item.kind] || 'icon-search'}"></use></svg><span>${escapeHtml(item.value)}</span></button>`).join('');
-  return `<div class="search-suggest"><div class="search-suggest-head"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg><span>关键词匹配结果</span></div><div class="search-suggest-list">${chips}</div></div>`;
+  const chips = suggestions.map((item) => `<button class="search-suggest-chip" type="button" data-suggest="${escapeHtml(item.value)}" title="${escapeHtml(item.kind)}"><em class="search-suggest-kind">${SUGGEST_KIND_SHORT[item.kind] || item.kind}</em><span>${escapeHtml(item.value)}</span><svg class="ui-icon mini search-suggest-arrow"><use href="#icon-arrow-right"></use></svg></button>`).join('');
+  return `<div class="search-suggest"><div class="search-suggest-head"><span>关键词匹配结果</span></div><div class="search-suggest-list">${chips}</div></div>`;
 }
 
 function bindKeywordSuggestions(container) {
