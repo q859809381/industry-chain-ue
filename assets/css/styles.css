@@ -2348,8 +2348,8 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; flex: 0 0 auto; min-height: 0; padding: 6px 4px 20px; text-align: left; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
 /* 分词推荐热词：整体无命中时，按分词结果给出可点击的图谱 / 环节名称 */
-.search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 2px; }
-.search-suggest-list { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; max-width: 720px; }
+.search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; margin-top: 2px; }
+.search-suggest-list { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; width: 100%; }
 .search-suggest-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 1px solid #d7e6f2; border-radius: 16px; background: #f5fafd; color: #2c6fb5; font: inherit; font-size: 12px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .search-suggest-chip .ui-icon { flex: 0 0 auto; color: #7ba6c7; transition: color .15s; }
 .search-suggest-chip:hover { border-color: #8cbde6; background: #e9f3fe; color: #1d5fa8; }
