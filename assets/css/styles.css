@@ -2351,9 +2351,8 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .chain-selector-panel.is-split-result { border-color: transparent; background: transparent; box-shadow: none; }
 .chain-selector-panel.is-split-result .chain-picker-groups { gap: 14px; padding: 0; }
 .search-result-card { flex: 0 0 auto; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 6px; background: #fff; box-shadow: var(--shadow); }
-/* 空态卡片高度随内容自适应，在查询区与底栏之间垂直居中，内容左对齐 */
-body.picker-mode #graphView.active > .chain-selector-panel.is-split-result { margin-top: auto; margin-bottom: auto; }
-body.picker-mode #graphView.active:has(#chainSelectorPanel.is-split-result) > .site-footer { margin-top: 0; }
+/* 空态卡片高度随内容自适应，紧贴查询区下方，内容左对齐；下方留白自然保留 */
+body.picker-mode #graphView.active > .chain-selector-panel.is-split-result { margin-top: 0; margin-bottom: 0; }
 .chain-picker-groups:has(.chain-picker-empty) { gap: 0; }
 .chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 14px; padding: 0; border: 0; background: transparent; text-align: left; }
 .chain-picker-empty:last-child { margin-bottom: 0; }
