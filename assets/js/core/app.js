@@ -1522,7 +1522,7 @@ function runGraphSearch() {
   const chainCount = $$('#chainPickerGroups .search-chain-item').length;
   const nodeCount = $$('#chainPickerGroups .search-node-item').length;
   if (!chainCount && !nodeCount) {
-    const companyCount = $$('#chainPickerGroups .company-recommend-card').length;
+    const companyCount = collectKeywordCompanyHits(query).length;
     showToast(companyCount ? `未找到匹配的产业图谱或环节，已为你推荐 ${companyCount} 家企业` : `未找到与“${query}”关键词相匹配的产业图谱或产业环节`);
     return;
   }
@@ -2608,10 +2608,8 @@ function bindKeywordSuggestions(container) {
   });
 }
 
-// 第二步的企业推荐卡片：横排展示名称命中的企业，仅在图谱与环节都无结果时出现
-// 卡片内容：名称（命中高亮）+ 上链 / 未上链标签 + 是否在营标签 + 所在环节 + 注册地址（单行省略）
-// 默认只展示 5 条，按「上链优先 → 在营优先」排序；右上角展示结果计数与「查看全部」入口
-const COMPANY_RECOMMEND_LIMIT = 5;
+// 第二步的企业推荐：以列表行形式展示名称命中的企业，仅在图谱与环节都无结果时出现
+// 复用检索结果企业行（名称、所属图谱、上链 / 未上链标签、经营状态、所在环节、注册地址），每页最多 20 条分页展示
 // 注册地址由「省+市+区」直接拼接，直辖市会出现「上海市上海市黄浦区」这类重复，展示前压成一次
 function tidyCompanyAddress(address) {
   return String(address || '').replace(/(.{2,8}?[省市])\1/g, '$1').replace(/特别行政区/g, '');
@@ -2649,36 +2647,19 @@ function companyNodePathItems(hit) {
   });
   return items;
 }
-function renderCompanyRecommendCard(hit, query) {
-  const { company } = hit;
-  const active = isCompanyActive(company);
-  const statusLabel = active ? '在营' : '非在营';
-  const statusClass = active ? ' is-active' : ' is-inactive';
-  const nodeLabel = `环节：${companyNodeLabel(hit)}`;
-  const pathItems = hit.onChain ? companyNodePathItems(hit) : [];
-  const nodeHtml = pathItems.length
-    ? renderPopoverTrigger(escapeHtml(nodeLabel), '企业所在环节', pathItems.map((item) => item.label), { wide: true, linkItems: pathItems })
-    : escapeHtml(nodeLabel);
-  const address = tidyCompanyAddress(company.registeredAddress);
-  return `<button class="company-recommend-card" type="button" data-company="${escapeHtml(company.name)}"><span class="company-recommend-name">${highlightChainKeyword(company.name, query)}</span><span class="company-recommend-tags"><em class="company-recommend-status${statusClass}" title="经营状态：${escapeHtml(companyOperatingLabel(company))}">${statusLabel}</em></span><span class="company-recommend-node">${nodeHtml}</span><span class="company-recommend-address" title="${escapeHtml(address || '')}">${escapeHtml(address || '—')}</span><svg class="ui-icon mini company-recommend-arrow"><use href="#icon-arrow-right"></use></svg></button>`;
-}
 function renderCompanyRecommendCards(hits, query) {
   if (!hits.length) return '';
   const onChainTotal = hits.filter((hit) => hit.onChain).length;
   const offChainTotal = hits.length - onChainTotal;
-  const cards = hits.slice(0, COMPANY_RECOMMEND_LIMIT).map((hit) => renderCompanyRecommendCard(hit, query)).join('');
+  const rows = hits.map((hit) => renderSearchCompanyRow(hit, query)).join('');
   // 计数统一口径：始终给出总数与上链 / 未上链分布
   const countText = `共 ${hits.length.toLocaleString('zh-CN')} 家 · 上链 ${onChainTotal} 家 / 未上链 ${offChainTotal} 家`;
-  return `<div class="company-recommend"><div class="company-recommend-head"><strong>企业推荐</strong><small>按企业名称匹配</small><div class="company-recommend-actions"><span class="company-recommend-count">${countText}</span>${hits.length > COMPANY_RECOMMEND_LIMIT ? renderSearchMoreLink('company', hits.length, '家') : ''}</div></div><div class="company-recommend-list">${cards}</div></div>`;
+  return `<div class="company-recommend"><div class="company-recommend-head"><strong>企业推荐</strong><small>按企业名称匹配</small><div class="company-recommend-actions"><span class="company-recommend-count">${countText}</span></div></div><div class="search-company-list">${rows}</div>${hits.length > SEARCH_COMPANY_PAGE_SIZE ? renderSearchPagerMarkup(hits.length, '家') : ''}</div>`;
 }
 
 function bindCompanyRecommendCards(container) {
-  $$('.company-recommend-card', container).forEach((button) => {
-    button.addEventListener('click', () => {
-      openCompanyDetailRecord(findCompanyRecord(button.dataset.company));
-    });
-  });
-  bindSearchMoreLinks(container);
+  bindSearchCompanyBlock(container);
+  bindSearchResultPager(container, '.search-company-item', '家');
 }
 
 /* 检索结果二级页：查看某一类型的完整结果列表 */
@@ -2791,7 +2772,7 @@ function renderChainPicker(profile) {
       // 二级页：某一类型检索结果的完整列表（含第二步企业推荐点「查看全部」进入的企业清单页）
       renderSearchDrilldownPage(groupsContainer, query);
     } else if (query && !graphStageMatches) {
-      // 第二步：图谱与环节均无命中 → 展示空页面，并给出匹配企业卡片推荐（无匹配则不展示）
+      // 第二步：图谱与环节均无命中 → 空态提示左对齐紧凑展示，并给出匹配企业列表推荐（无匹配则不展示）
       const keyword = ($('#graphSearch')?.value || '').trim();
       const companyHits = collectKeywordCompanyHits(query);
       groupsContainer.innerHTML = `<div class="chain-picker-empty"><strong>未找到与“${escapeHtml(keyword)}”关键词相匹配的产业图谱或产业环节</strong>${renderKeywordSuggestions(query)}</div>` + renderCompanyRecommendCards(companyHits, query);
