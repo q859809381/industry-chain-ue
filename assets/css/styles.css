@@ -2351,16 +2351,9 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .chain-selector-panel.is-split-result { border-color: transparent; background: transparent; box-shadow: none; }
 .chain-selector-panel.is-split-result .chain-picker-groups { gap: 14px; padding: 0; }
 .search-result-card { flex: 0 0 auto; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 6px; background: #fff; box-shadow: var(--shadow); }
-/* 无匹配空态：中心区域填满一屏剩余高度，内容垂直居中（水平保持左对齐） */
-body.picker-mode .chain-selector-panel.is-split-result { flex: 1 0 auto; display: flex; flex-direction: column; }
-body.picker-mode .chain-selector-panel.is-split-result .chain-picker-view,
-body.picker-mode .chain-selector-panel.is-split-result .chain-picker-layout,
-body.picker-mode .chain-selector-panel.is-split-result .chain-picker-groups { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
-body.picker-mode .chain-selector-panel.is-split-result .search-result-card:first-child { margin-top: auto; }
-body.picker-mode .chain-selector-panel.is-split-result .search-result-card:last-child { margin-bottom: auto; }
-body.picker-mode .chain-selector-panel.is-split-result .search-result-card:only-child { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
-/* 空态卡片上下外边距与上方查询区一致，内容垂直居中、水平左对齐 */
-body.picker-mode #graphView.active > .chain-selector-panel.is-split-result { margin-bottom: 0; }
+/* 空态卡片高度随内容自适应，在查询区与底栏之间垂直居中，内容左对齐 */
+body.picker-mode #graphView.active > .chain-selector-panel.is-split-result { margin-top: auto; margin-bottom: auto; }
+body.picker-mode #graphView.active:has(#chainSelectorPanel.is-split-result) > .site-footer { margin-top: 0; }
 .chain-picker-groups:has(.chain-picker-empty) { gap: 0; }
 .chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 14px; padding: 0; border: 0; background: transparent; text-align: left; }
 .chain-picker-empty:last-child { margin-bottom: 0; }
