@@ -560,7 +560,25 @@ const demoMultiNodeCompanySpecs = [
   { name: '华东集成电路制造集团有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '功率器件制造', '传感器制造'] },
   // 跨链多环节场景：同一企业在半导体与集成电路、航空航天两条产业链均有多个上链环节，
   // 用于演示「图谱」悬浮浮窗中的产业链标签切换与环节列表滚动
-  { name: '中航集成电子系统股份有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '功率器件制造', '传感器制造', '芯片设计服务', '航空装备零部件', '整机制造', '低空制造'] }
+  { name: '中航集成电子系统股份有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '功率器件制造', '传感器制造', '芯片设计服务', '航空装备零部件', '整机制造', '低空制造'] },
+  // 上链环节很多的演示企业：跨 3 条产业链覆盖全部 85 个环节，
+  // 用于演示浮窗中产业链标签切换与长环节列表滚动（实际业务中单企业上链可达 300+ 个环节）
+  {
+    name: '华辰集成科技集团有限公司',
+    nodes: [
+      '微处理器', '逻辑芯片', '存储器', '模拟芯片', '功率器件', '光电器件', '传感器', '领域专用芯片', '前沿技术芯片', '芯片设计服务',
+      '逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '传感器制造', '功率器件制造', '化合物半导体制造', '光电器件制造', 'IDM', 'Foundry', '中小试平台',
+      '制造工厂配套系统', '封装', '测试', '数字EDA', '模拟EDA', '制造EDA', '封装EDA', '其他EDA', '接口IP', '基础IP',
+      '模拟IP', '处理器IP', '存储器IP', '安全IP', '其他半导体IP', '硅片设备', '掩模制造设备', '晶圆制造设备', '封装测试设备', '化合物半导体设备',
+      '晶圆制造材料', '封装测试材料', '第二代半导体材料', '第三代半导体材料', '第四代半导体材料', '其它材料', '机械类', '电气类', '机电一体类', '光学类',
+      '气/液/真空类', '仪器仪表类', '其他半导体设备零部件',
+      '航天运输系统', '空间基础设施', '深空探测', '原材料', '航空装备零部件', '整机制造',
+      '航空服务及配套', '低空制造', '低空基础设施保障', '低空飞行活动', '低空综合服务',
+      '化药原料药', '耗材', '中药材', '制药设备', '研发设备', '创新药', '改良型新药', '仿制药', '核酸药物', '蛋白及多肽药物',
+      '细胞与基因疗法', '血液制品', '疫苗类', '中药配方颗粒', '中药饮片', '中成药', '医疗机构', '流通企业', '零售药店', '类器官',
+      '实验动物'
+    ]
+  }
 ];
 const demoMultiNodeCompanyRecords = demoMultiNodeCompanySpecs.flatMap((spec) => spec.nodes.map((node) => {
   const template = nodeCompanies.find((company) => company.node === node);
@@ -5272,7 +5290,7 @@ function initCellPopovers() {
     const renderGroupTabs = () => {
       const tabs = groups.map((group, index) => `<button class="cell-popover-tab${index === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" data-popover-tab="${index}">${escapeHtml(group.chain || '')}<small>${(group.items || []).length}</small></button>`).join('');
       const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div>`).join('');
-      return `<div class="cell-popover-tabs" role="tablist">${tabs}</div><div class="cell-popover-panels">${panels}</div>`;
+      return `<div class="cell-popover-tabs" role="tablist">${tabs}</div><div class="cell-popover-panels">${panels}</div><div class="cell-popover-scrollhint" hidden></div>`;
     };
     const bodyHtml = groups.length
       ? renderGroupTabs()
@@ -5284,7 +5302,17 @@ function initCellPopovers() {
     popover.classList.toggle('is-grouped', groups.length > 0);
     popover.hidden = false;
     activeTrigger = trigger;
+    updateScrollHint();
     position();
+  };
+  // 当前产业链下环节超出面板高度时，在浮窗底部提示可继续滚动查看
+  const updateScrollHint = () => {
+    const hint = popover.querySelector('.cell-popover-scrollhint');
+    if (!hint) return;
+    const panel = popover.querySelector('.cell-popover-panel:not([hidden])');
+    const overflow = Boolean(panel && panel.scrollHeight > panel.clientHeight + 1);
+    hint.hidden = !overflow;
+    if (overflow) hint.textContent = `共 ${panel.querySelectorAll('li').length} 个环节，上下滚动查看全部`;
   };
   // 浮窗定位：优先显示在触发点下方，空间不足时翻到上方
   const position = () => {
@@ -5323,6 +5351,7 @@ function initCellPopovers() {
       $$('[data-popover-panel]', popover).forEach((panel) => {
         panel.hidden = panel.dataset.popoverPanel !== index;
       });
+      updateScrollHint();
       position();
       return;
     }

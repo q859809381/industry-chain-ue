@@ -751,7 +751,7 @@ h1, h2, h3, p { margin: 0; }
 .cell-popover-arrow { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: #8bb4d8; opacity: 0; transition: opacity .15s ease; }
 .cell-popover li.is-link:hover .cell-popover-arrow, .cell-popover li.is-link:focus-visible .cell-popover-arrow { opacity: 1; }
 /* 上链结果浮窗：一级为产业链标签（可点击切换），二级为该链下企业所在环节列表（内部滚动） */
-.cell-popover.is-grouped { overflow: hidden; }
+.cell-popover.is-grouped { max-height: none; overflow: hidden; }
 .cell-popover-tabs { display: flex; flex-wrap: wrap; gap: 4px; max-height: 66px; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid #e6eef5; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .cell-popover-tab { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #54718a; font-family: inherit; font-size: 11px; line-height: 1.5; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .cell-popover-tab:hover { background: #eef6fd; color: #1d5fa8; }
@@ -763,6 +763,13 @@ h1, h2, h3, p { margin: 0; }
 .cell-popover-panel[hidden] { display: none; }
 /* 列表项带 6px 负外边距做悬浮底色，面板用等量内边距抵消，避免出现横向滚动条 */
 .cell-popover-panel { max-height: min(232px, calc(100vh - 140px)); margin: 0 -6px; padding: 0 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* 上链环节很多时（几十上百个）常显细滚动条，提示列表可继续滚动查看 */
+.cell-popover-panel::-webkit-scrollbar { width: 6px; }
+.cell-popover-panel::-webkit-scrollbar-thumb { border-radius: 3px; background: #cfe0ee; }
+.cell-popover-panel::-webkit-scrollbar-thumb:hover { background: #a9c8e2; }
+.cell-popover-panel::-webkit-scrollbar-track { background: transparent; }
+.cell-popover-scrollhint { margin-top: 5px; padding-top: 5px; border-top: 1px dashed #e6eef5; color: #8ba4b8; font-size: 10px; line-height: 1.5; text-align: center; }
+.cell-popover-scrollhint[hidden] { display: none; }
 .province-distribution-empty { grid-column: 1 / -1; padding: 12px 0; color: #9aaab5; font-size: 10px; }
 
 /* Industry analysis: prioritize the regional picture and keep supporting measures scannable. */
