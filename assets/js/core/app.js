@@ -5286,11 +5286,11 @@ function initCellPopovers() {
       const arrow = clickable ? '<svg class="ui-icon mini cell-popover-arrow"><use href="#icon-arrow-right"></use></svg>' : '';
       return `<li${attrs}>${escapeHtml(label)}${arrow}</li>`;
     };
-    // 上链结果浮窗：一级为产业链标签（默认选中第一条），二级为该产业链下企业所在环节列表（可滚动查看全部）
+    // 上链结果浮窗：左侧为产业链列表（默认选中第一条，名称过长省略），右侧展示所选产业链全称与其下企业上链环节（可滚动）
     const renderGroupTabs = () => {
-      const tabs = groups.map((group, index) => `<button class="cell-popover-tab${index === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" data-popover-tab="${index}">${escapeHtml(group.chain || '')}<small>${(group.items || []).length}</small></button>`).join('');
-      const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div>`).join('');
-      return `<div class="cell-popover-tabs" role="tablist">${tabs}</div><div class="cell-popover-panels">${panels}</div><div class="cell-popover-scrollhint" hidden></div>`;
+      const chains = groups.map((group, index) => `<button class="cell-popover-chain${index === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" title="${escapeHtml(group.chain || '')}" data-popover-tab="${index}"><span class="cell-popover-chain-name">${escapeHtml(group.chain || '')}</span><small>${(group.items || []).length}</small></button>`).join('');
+      const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><div class="cell-popover-detail-head"><b>${escapeHtml(group.chain || '')}</b><small>共 ${(group.items || []).length} 个环节</small></div><div class="cell-popover-node-list"><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div></div>`).join('');
+      return `<div class="cell-popover-split"><div class="cell-popover-chains" role="tablist">${chains}</div><div class="cell-popover-detail"><div class="cell-popover-panels">${panels}</div><div class="cell-popover-scrollhint" hidden></div></div></div>`;
     };
     const bodyHtml = groups.length
       ? renderGroupTabs()
@@ -5305,14 +5305,15 @@ function initCellPopovers() {
     updateScrollHint();
     position();
   };
-  // 当前产业链下环节超出面板高度时，在浮窗底部提示可继续滚动查看
+  // 当前产业链下环节超出列表高度时，在浮窗底部提示可继续滚动查看
   const updateScrollHint = () => {
     const hint = popover.querySelector('.cell-popover-scrollhint');
     if (!hint) return;
     const panel = popover.querySelector('.cell-popover-panel:not([hidden])');
-    const overflow = Boolean(panel && panel.scrollHeight > panel.clientHeight + 1);
+    const list = panel ? panel.querySelector('.cell-popover-node-list') : null;
+    const overflow = Boolean(list && list.scrollHeight > list.clientHeight + 1);
     hint.hidden = !overflow;
-    if (overflow) hint.textContent = `共 ${panel.querySelectorAll('li').length} 个环节，上下滚动查看全部`;
+    if (overflow) hint.textContent = `共 ${list.querySelectorAll('li').length} 个环节，上下滚动查看全部`;
   };
   // 浮窗定位：优先显示在触发点下方，空间不足时翻到上方
   const position = () => {

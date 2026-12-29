@@ -750,25 +750,33 @@ h1, h2, h3, p { margin: 0; }
 .cell-popover li.is-link:focus-visible { outline: 2px solid #7db3e3; outline-offset: 1px; }
 .cell-popover-arrow { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: #8bb4d8; opacity: 0; transition: opacity .15s ease; }
 .cell-popover li.is-link:hover .cell-popover-arrow, .cell-popover li.is-link:focus-visible .cell-popover-arrow { opacity: 1; }
-/* 上链结果浮窗：一级为产业链标签（可点击切换），二级为该链下企业所在环节列表（内部滚动） */
-.cell-popover.is-grouped { max-height: none; overflow: hidden; }
-.cell-popover-tabs { display: flex; flex-wrap: wrap; gap: 4px; max-height: 66px; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid #e6eef5; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-.cell-popover-tab { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #54718a; font-family: inherit; font-size: 11px; line-height: 1.5; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
-.cell-popover-tab:hover { background: #eef6fd; color: #1d5fa8; }
-.cell-popover-tab:focus-visible { outline: 2px solid #7db3e3; outline-offset: 1px; }
-.cell-popover-tab.is-active { border-color: #b9d8f2; background: #e8f2fc; color: #1d5fa8; font-weight: 600; }
-.cell-popover-tab small { color: #8ba4b8; font-size: 10px; font-weight: 400; }
-.cell-popover-tab.is-active small { color: #5b8fc0; }
-.cell-popover-panels { min-width: 0; }
+/* 上链结果浮窗：左侧产业链列表切换（链多可滚动、名称过长省略），右侧展示所选产业链全称与该链下企业上链环节（内部滚动） */
+.cell-popover.is-grouped { width: min(430px, calc(100vw - 32px)); max-width: min(430px, calc(100vw - 32px)); max-height: none; overflow: hidden; }
+.cell-popover-split { display: grid; grid-template-columns: 144px minmax(0, 1fr); border: 1px solid #e6eef5; border-radius: 5px; overflow: hidden; }
+/* 左侧高度不吃内容：由右侧决定行高，链很多时左侧自身滚动 */
+.cell-popover-chains { height: 0; min-height: 100%; padding: 4px; background: #f6f9fc; border-right: 1px solid #e6eef5; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.cell-popover-chain { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: #54718a; font-family: inherit; font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.cell-popover-chain:hover { background: #e9f3fc; color: #1d5fa8; }
+.cell-popover-chain:focus-visible { outline: 2px solid #7db3e3; outline-offset: -2px; }
+.cell-popover-chain.is-active { background: #e1eefb; color: #1d5fa8; font-weight: 600; }
+.cell-popover-chain-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-popover-chain small { flex: 0 0 auto; color: #8ba4b8; font-size: 10px; font-weight: 400; }
+.cell-popover-chain.is-active small { color: #5b8fc0; }
+.cell-popover-detail { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px 9px; }
+.cell-popover-panels { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.cell-popover-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .cell-popover-panel[hidden] { display: none; }
-/* 列表项带 6px 负外边距做悬浮底色，面板用等量内边距抵消，避免出现横向滚动条 */
-.cell-popover-panel { max-height: min(232px, calc(100vh - 140px)); margin: 0 -6px; padding: 0 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-/* 上链环节很多时（几十上百个）常显细滚动条，提示列表可继续滚动查看 */
-.cell-popover-panel::-webkit-scrollbar { width: 6px; }
-.cell-popover-panel::-webkit-scrollbar-thumb { border-radius: 3px; background: #cfe0ee; }
-.cell-popover-panel::-webkit-scrollbar-thumb:hover { background: #a9c8e2; }
-.cell-popover-panel::-webkit-scrollbar-track { background: transparent; }
-.cell-popover-scrollhint { margin-top: 5px; padding-top: 5px; border-top: 1px dashed #e6eef5; color: #8ba4b8; font-size: 10px; line-height: 1.5; text-align: center; }
+/* 右侧顶部展示所选产业链完整名称，避免左侧名称截断后看不全 */
+.cell-popover-detail-head { flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid #eef4f9; }
+.cell-popover-detail-head b { min-width: 0; color: #24485f; font-size: 11.5px; font-weight: 700; line-height: 1.45; word-break: break-word; }
+.cell-popover-detail-head small { flex: 0 0 auto; color: #8ba4b8; font-size: 10px; }
+/* 列表项带 6px 负外边距做悬浮底色，容器用等量内边距抵消，避免出现横向滚动条 */
+.cell-popover-node-list { flex: 1 1 auto; min-height: 0; max-height: min(200px, calc(100vh - 160px)); margin: 0 -6px; padding: 0 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.cell-popover-chains::-webkit-scrollbar, .cell-popover-node-list::-webkit-scrollbar { width: 6px; }
+.cell-popover-chains::-webkit-scrollbar-thumb, .cell-popover-node-list::-webkit-scrollbar-thumb { border-radius: 3px; background: #cfe0ee; }
+.cell-popover-chains::-webkit-scrollbar-thumb:hover, .cell-popover-node-list::-webkit-scrollbar-thumb:hover { background: #a9c8e2; }
+.cell-popover-chains::-webkit-scrollbar-track, .cell-popover-node-list::-webkit-scrollbar-track { background: transparent; }
+.cell-popover-scrollhint { flex: 0 0 auto; margin-top: 5px; padding-top: 5px; border-top: 1px dashed #e6eef5; color: #8ba4b8; font-size: 10px; line-height: 1.5; text-align: center; }
 .cell-popover-scrollhint[hidden] { display: none; }
 .province-distribution-empty { grid-column: 1 / -1; padding: 12px 0; color: #9aaab5; font-size: 10px; }
 
