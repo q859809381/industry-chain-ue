@@ -558,8 +558,9 @@ const demoMultiNodeCompanySpecs = [
   { name: '苏州集成微电子有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造'] },
   { name: '深圳集成芯半导体有限公司', nodes: ['逻辑集成电路制造', '存储集成电路制造', '芯片设计服务'] },
   { name: '华东集成电路制造集团有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '功率器件制造', '传感器制造'] },
-  // 跨链场景：同一企业在半导体与集成电路、航空航天两条产业链均有上链环节
-  { name: '中航集成电子系统股份有限公司', nodes: ['逻辑集成电路制造', '航空装备零部件'] }
+  // 跨链多环节场景：同一企业在半导体与集成电路、航空航天两条产业链均有多个上链环节，
+  // 用于演示「图谱」悬浮浮窗中的产业链标签切换与环节列表滚动
+  { name: '中航集成电子系统股份有限公司', nodes: ['逻辑集成电路制造', '模拟集成电路制造', '存储集成电路制造', '功率器件制造', '传感器制造', '芯片设计服务', '航空装备零部件', '整机制造', '低空制造'] }
 ];
 const demoMultiNodeCompanyRecords = demoMultiNodeCompanySpecs.flatMap((spec) => spec.nodes.map((node) => {
   const template = nodeCompanies.find((company) => company.node === node);
@@ -5267,16 +5268,28 @@ function initCellPopovers() {
       const arrow = clickable ? '<svg class="ui-icon mini cell-popover-arrow"><use href="#icon-arrow-right"></use></svg>' : '';
       return `<li${attrs}>${escapeHtml(label)}${arrow}</li>`;
     };
-    // 分层浮窗：每个图谱一组（组头为图谱名，组内为该图谱下企业所在环节路径）
+    // 上链结果浮窗：一级为产业链标签（默认选中第一条），二级为该产业链下企业所在环节列表（可滚动查看全部）
+    const renderGroupTabs = () => {
+      const tabs = groups.map((group, index) => `<button class="cell-popover-tab${index === 0 ? ' is-active' : ''}" type="button" role="tab" aria-selected="${index === 0 ? 'true' : 'false'}" data-popover-tab="${index}">${escapeHtml(group.chain || '')}<small>${(group.items || []).length}</small></button>`).join('');
+      const panels = groups.map((group, index) => `<div class="cell-popover-panel" role="tabpanel" data-popover-panel="${index}"${index === 0 ? '' : ' hidden'}><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div>`).join('');
+      return `<div class="cell-popover-tabs" role="tablist">${tabs}</div><div class="cell-popover-panels">${panels}</div>`;
+    };
     const bodyHtml = groups.length
-      ? `<div class="cell-popover-groups">${groups.map((group) => `<div class="cell-popover-group"><b>图谱：${escapeHtml(group.chain || '')}</b><ul>${(group.items || []).map((item) => renderLinkItem(item.label, item)).join('')}</ul></div>`).join('')}</div>`
+      ? renderGroupTabs()
       : `<ul>${items.map((item, index) => renderLinkItem(item, links[index])).join('')}</ul>`;
     popover.innerHTML = `<strong>${escapeHtml(trigger.dataset.popoverTitle || '')}</strong>${bodyHtml}`;
     // 宽浮窗：用于较长文本（如企业所在环节的完整路径），换行显示并限制高度、内部可滚动
     popover.classList.toggle('is-wide', trigger.dataset.popoverWide === 'true');
+    // 分组浮窗：高度由内部环节列表滚动承担，浮窗本身不滚动，避免标签栏被滚走
+    popover.classList.toggle('is-grouped', groups.length > 0);
     popover.hidden = false;
     activeTrigger = trigger;
-    const rect = trigger.getBoundingClientRect();
+    position();
+  };
+  // 浮窗定位：优先显示在触发点下方，空间不足时翻到上方
+  const position = () => {
+    if (!activeTrigger) return;
+    const rect = activeTrigger.getBoundingClientRect();
     const box = popover.getBoundingClientRect();
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - box.width - 8);
     let top = rect.bottom + 6;
@@ -5295,7 +5308,25 @@ function initCellPopovers() {
     jumpToChainNode(chainName, nodeName, subpath, { fromHistory: true });
   };
   popover.addEventListener('click', (event) => {
-    const link = event.target instanceof Element ? event.target.closest('[data-popover-chain]') : null;
+    if (!(event.target instanceof Element)) return;
+    // 切换产业链标签：显示对应产业链下企业所在环节，其余面板收起
+    const tab = event.target.closest('[data-popover-tab]');
+    if (tab) {
+      event.preventDefault();
+      event.stopPropagation();
+      const index = tab.dataset.popoverTab;
+      $$('[data-popover-tab]', popover).forEach((item) => {
+        const active = item.dataset.popoverTab === index;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      $$('[data-popover-panel]', popover).forEach((panel) => {
+        panel.hidden = panel.dataset.popoverPanel !== index;
+      });
+      position();
+      return;
+    }
+    const link = event.target.closest('[data-popover-chain]');
     if (!link) return;
     event.preventDefault();
     event.stopPropagation();
