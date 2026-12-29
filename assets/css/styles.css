@@ -2351,10 +2351,10 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 14px; padding: 0; border: 0; background: transparent; text-align: left; }
 .chain-picker-empty:last-child { margin-bottom: 0; }
 .chain-picker-empty strong { color: #2b536e; font-size: 15px; }
-.chain-picker-empty-sub { margin: 0; color: #6d8597; font-size: 12px; }
 /* 分词推荐热词：整体无直接命中时按分词结果给出可点击的图谱 / 环节名称 */
 .search-suggest { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; }
-.search-suggest-head { display: inline-flex; align-items: center; gap: 5px; color: #4f6d82; font-size: 12.5px; font-weight: 600; }
+.search-suggest-head { display: inline-flex; align-items: center; gap: 5px; color: #2c6fb5; font-size: 13px; font-weight: 700; }
+.search-suggest-head .ui-icon { color: #f0a732; }
 .search-suggest-list { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; width: 100%; }
 .search-suggest-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e2e8ee; border-radius: 4px; background: #fff; color: #3b5a70; font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .search-suggest-kind { flex: 0 0 auto; color: #93a5b4; font-size: 11px; font-style: normal; }
