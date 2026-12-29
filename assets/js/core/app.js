@@ -2758,6 +2758,7 @@ function renderChainPicker(profile) {
   renderChainFilterSidebar();
   const groups = getChainGroups();
   const groupsContainer = $('#chainPickerGroups');
+  $('#chainSelectorPanel')?.classList.remove('is-split-result');
   // 搜索时隐藏左侧产业分类侧栏，结果区独占整行
   $('.chain-picker-layout')?.classList.toggle('searching', Boolean(getSearchText()));
   if (groupsContainer) {
@@ -2777,7 +2778,9 @@ function renderChainPicker(profile) {
       const companyHits = collectKeywordCompanyHits(query);
       const suggestionHtml = renderKeywordSuggestions(query);
       const emptyCopy = `<strong>未找到与“${escapeHtml(keyword)}”直接匹配的产业链或产业环节</strong>${suggestionHtml ? '<p class="chain-picker-empty-sub">以下为部分关键词匹配的产业环节，您可以继续查看。</p>' : ''}`;
-      groupsContainer.innerHTML = `<div class="chain-picker-empty">${emptyCopy}</div>${suggestionHtml}` + renderCompanyRecommendCards(companyHits, query);
+      $('#chainSelectorPanel')?.classList.add('is-split-result');
+      const companyHtml = renderCompanyRecommendCards(companyHits, query);
+      groupsContainer.innerHTML = `<div class="search-result-card"><div class="chain-picker-empty">${emptyCopy}</div>${suggestionHtml}</div>` + (companyHtml ? `<div class="search-result-card">${companyHtml}</div>` : '');
       bindKeywordSuggestions(groupsContainer);
       bindCompanyRecommendCards(groupsContainer);
     } else if (query) {
