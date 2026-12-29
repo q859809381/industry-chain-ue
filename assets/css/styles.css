@@ -750,6 +750,12 @@ h1, h2, h3, p { margin: 0; }
 .cell-popover li.is-link:focus-visible { outline: 2px solid #7db3e3; outline-offset: 1px; }
 .cell-popover-arrow { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: #8bb4d8; opacity: 0; transition: opacity .15s ease; }
 .cell-popover li.is-link:hover .cell-popover-arrow, .cell-popover li.is-link:focus-visible .cell-popover-arrow { opacity: 1; }
+/* 分层浮窗：图谱为组头，组内缩进列出该图谱下企业所在环节路径 */
+.cell-popover-groups { display: grid; gap: 9px; }
+.cell-popover .cell-popover-group { display: grid; gap: 4px; }
+.cell-popover .cell-popover-group > b { color: #24485f; font-size: 11px; font-weight: 700; line-height: 1.5; }
+.cell-popover .cell-popover-group ul { display: grid; gap: 3px; margin: 0; padding: 0 0 0 9px; border-left: 2px solid #e3edf5; }
+.cell-popover .cell-popover-group li.is-link { margin: 0 -6px 0 0; padding-left: 6px; }
 .province-distribution-empty { grid-column: 1 / -1; padding: 12px 0; color: #9aaab5; font-size: 10px; }
 
 /* Industry analysis: prioritize the regional picture and keep supporting measures scannable. */
@@ -2173,7 +2179,8 @@ html, body { overflow-x: hidden; }
 .search-company-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-company-meta .search-company-nodes { flex: 1 1 auto; overflow: visible; text-overflow: clip; white-space: normal; }
 .search-company-meta .search-company-tags { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; overflow: visible; }
-.search-company-meta .search-company-address { flex: 0 1 auto; max-width: 240px; }
+.search-company-meta .search-company-graph { flex: 0 0 auto; overflow: visible; text-overflow: clip; white-space: normal; }
+.search-company-meta .search-company-address { flex: 0 1 auto; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
 .search-company-chain { color: #1d7a6d; }
 .search-company-side { display: flex; flex: 0 0 auto; align-items: center; gap: 9px; margin-left: auto; color: #9babb6; }
 .search-company-side small { max-width: 180px; overflow: hidden; color: #a76a12; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
