@@ -2591,7 +2591,7 @@ function renderKeywordSuggestions(query) {
   const suggestions = collectKeywordSuggestions(query);
   if (!suggestions.length) return '';
   const chips = suggestions.map((item) => `<button class="search-suggest-chip" type="button" data-suggest="${escapeHtml(item.value)}" title="${escapeHtml(item.kind)}"><svg class="ui-icon mini"><use href="#${SUGGEST_KIND_ICON[item.kind] || 'icon-search'}"></use></svg><span>${escapeHtml(item.value)}</span></button>`).join('');
-  return `<div class="search-suggest"><div class="search-suggest-list">${chips}</div></div>`;
+  return `<div class="search-suggest"><div class="search-suggest-head"><svg class="ui-icon mini"><use href="#icon-spark"></use></svg><span>关键词匹配结果</span></div><div class="search-suggest-list">${chips}</div></div>`;
 }
 
 function bindKeywordSuggestions(container) {
@@ -2776,8 +2776,8 @@ function renderChainPicker(profile) {
       const keyword = ($('#graphSearch')?.value || '').trim();
       const companyHits = collectKeywordCompanyHits(query);
       const suggestionHtml = renderKeywordSuggestions(query);
-      const emptyTitle = `未找到与“${escapeHtml(keyword)}”关键词相匹配的产业图谱或产业环节${suggestionHtml ? '，您可能想搜：' : ''}`;
-      groupsContainer.innerHTML = `<div class="chain-picker-empty"><strong>${emptyTitle}</strong>${suggestionHtml}</div>` + renderCompanyRecommendCards(companyHits, query);
+      const emptyCopy = `<strong>未找到与“${escapeHtml(keyword)}”直接匹配的产业链或产业环节</strong>${suggestionHtml ? '<p class="chain-picker-empty-sub">以下为部分关键词匹配的产业环节，您可以继续查看。</p>' : ''}${suggestionHtml}`;
+      groupsContainer.innerHTML = `<div class="chain-picker-empty">${emptyCopy}</div>` + renderCompanyRecommendCards(companyHits, query);
       bindKeywordSuggestions(groupsContainer);
       bindCompanyRecommendCards(groupsContainer);
     } else if (query) {
