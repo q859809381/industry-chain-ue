@@ -1811,7 +1811,7 @@ function renderChainFilterSidebar() {
   }));
 }
 
-$('#chainPickerGroups')?.addEventListener('scroll', handleChainGroupsScroll, { passive: true });
+$('.main-content')?.addEventListener('scroll', handleChainGroupsScroll, { passive: true });
 
 function markActiveChainGroup() {
   $$('#chainPickerGroups .chain-picker-group').forEach((group) => {
@@ -1830,7 +1830,11 @@ function updateChainFilterHighlight() {
     option.classList.toggle('active', isActive);
     option.setAttribute('aria-pressed', String(isActive));
   });
-  $('#chainFilterList .chain-filter-option.active')?.scrollIntoView({ block: 'nearest' });
+  // 长页面模式下左栏不再内部滚动，避免 scrollIntoView 反向拉动整个页面
+  const list = $('#chainFilterList');
+  if (list && !document.body.classList.contains('picker-mode')) {
+    $('#chainFilterList .chain-filter-option.active')?.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function selectChainFilterOption(value) {
@@ -1858,10 +1862,10 @@ function suppressChainSpy() {
   chainSpySuppressed = true;
   clearTimeout(chainSpyResumeTimer);
   chainSpyResumeTimer = setTimeout(resumeChainSpy, 2500);
-  const container = $('#chainPickerGroups');
-  if (container) {
-    container.removeEventListener('scrollend', resumeChainSpy);
-    container.addEventListener('scrollend', resumeChainSpy, { once: true });
+  const scroller = $('.main-content');
+  if (scroller) {
+    scroller.removeEventListener('scrollend', resumeChainSpy);
+    scroller.addEventListener('scrollend', resumeChainSpy, { once: true });
   }
 }
 
@@ -1871,17 +1875,17 @@ function handleChainGroupsScroll() {
   requestAnimationFrame(() => {
     chainSpyTicking = false;
     if (chainSpySuppressed) return;
-    chainSpyTicking = false;
+    const scroller = $('.main-content');
     const container = $('#chainPickerGroups');
-    if (!container) return;
+    if (!container || !scroller || !document.body.classList.contains('picker-mode') || $('.chain-picker-layout')?.classList.contains('searching')) return;
     const groups = $$('#chainPickerGroups .chain-picker-group');
     if (!groups.length) return;
-    const containerTop = container.getBoundingClientRect().top;
+    const containerTop = scroller.getBoundingClientRect().top;
     let current = groups[0].dataset.groupValue;
     groups.forEach((group) => {
       if (group.getBoundingClientRect().top - containerTop <= 72) current = group.dataset.groupValue;
     });
-    if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
+    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
       current = groups[groups.length - 1].dataset.groupValue;
     }
     if (current && current !== chainFilterState.value) {
@@ -2730,7 +2734,7 @@ function bindSearchMoreLinks(container) {
   $$('.search-more-link', container).forEach((button) => button.addEventListener('click', () => {
     searchDrilldown = { type: button.dataset.moreType, query: getSearchText() };
     renderGraph();
-    $('#chainPickerGroups')?.scrollTo({ top: 0 });
+    $('.main-content')?.scrollTo({ top: 0 });
   }));
 }
 

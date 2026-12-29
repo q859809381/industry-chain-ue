@@ -2189,15 +2189,15 @@ html, body { overflow-x: hidden; }
   .chain-picker-groups { padding: 12px 12px 16px; }
 }
 
-/* Picker mode: the page does not scroll; only the right chain-card list scrolls inside the panel. */
-body.picker-mode #graphView.active { overflow: hidden; }
-body.picker-mode .chain-selector-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-body.picker-mode .chain-picker-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-body.picker-mode .chain-picker-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-body.picker-mode .chain-picker-groups { min-height: 0; overflow-y: auto; }
-body.picker-mode .chain-picker-group { scroll-margin-top: 8px; }
-body.picker-mode .chain-filter-sidebar { position: static; min-height: 0; align-self: stretch; }
-body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+/* Picker mode: 长页面自然流展示，除顶部导航外全部随页面滚动，滚动条贴窗口右侧 */
+body.picker-mode #graphView.active { overflow: visible; }
+body.picker-mode .chain-selector-panel { flex: 0 0 auto; min-height: 0; display: block; }
+body.picker-mode .chain-picker-view { flex: 0 0 auto; min-height: 0; display: block; }
+body.picker-mode .chain-picker-layout { flex: 0 0 auto; min-height: 0; grid-template-rows: auto; }
+body.picker-mode .chain-picker-groups { min-height: 0; overflow: visible; }
+body.picker-mode .chain-picker-group { scroll-margin-top: 18px; }
+body.picker-mode .chain-filter-sidebar { position: static; min-height: 0; align-self: start; }
+body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; }
 
 /* The 产业链查询 module belongs to the chain card list page only. */
 .graph-query[hidden] { display: none !important; }
@@ -2661,10 +2661,8 @@ body.picker-mode .chain-filter-list { flex: 1 1 auto; min-height: 0; max-height:
   .site-footer-contact { flex: none; }
   .site-footer-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* 产业图谱链条选择页（picker-mode）下允许通栏页脚溢出展示，否则负外边距会被 overflow:hidden 裁掉 */
-body.picker-mode #graphView.active { overflow: visible; }
-/* 产业图谱链条选择页不显示通用底部，仅在选中产业链后的图谱详情内展示 */
-body.picker-mode #graphView .site-footer { display: none; }
+/* 产业图谱链条选择页 / 检索结果页展示通栏通用底栏，随页面一起滚动 */
+body.picker-mode #graphView .site-footer { display: block; }
 
 /* 首页首屏：热门搜索与全景检索按钮（查询框为白底，文字用深色） */
 .home-hot-search { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
