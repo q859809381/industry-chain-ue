@@ -2359,6 +2359,12 @@ body.picker-mode .chain-selector-panel.is-split-result .chain-picker-groups { fl
 body.picker-mode .chain-selector-panel.is-split-result .search-result-card:first-child { margin-top: auto; }
 body.picker-mode .chain-selector-panel.is-split-result .search-result-card:last-child { margin-bottom: auto; }
 body.picker-mode .chain-selector-panel.is-split-result .search-result-card:only-child { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
+/* 空态卡片上下外边距与上方查询区一致，内容在板块内水平垂直居中 */
+body.picker-mode #graphView.active > .chain-selector-panel.is-split-result { margin-bottom: 0; }
+body.picker-mode .chain-selector-panel.is-split-result .chain-picker-empty,
+body.picker-mode .chain-selector-panel.is-split-result .search-suggest { align-items: center; }
+body.picker-mode .chain-selector-panel.is-split-result .chain-picker-empty { text-align: center; }
+body.picker-mode .chain-selector-panel.is-split-result .search-suggest-list { justify-content: center; }
 .chain-picker-groups:has(.chain-picker-empty) { gap: 0; }
 .chain-picker-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 7px; flex: 0 0 auto; min-height: 0; margin: 0 0 14px; padding: 0; border: 0; background: transparent; text-align: left; }
 .chain-picker-empty:last-child { margin-bottom: 0; }
