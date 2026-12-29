@@ -1531,7 +1531,7 @@ window.addEventListener("resize", () => syncDetailExpandables());
       province: stripRegionSuffix(raw.province || '北京'),
       address: registeredAddress,
       authority: `${stripRegionSuffix(raw.city || raw.province || '北京')}市市场监督管理局`,
-      industry: `${raw.stage || '产业链环节'} · ${raw.node || '核心环节'}`,
+      industry: raw.node && raw.node !== '暂未上链' ? raw.node : (raw.stage || '核心环节'),
       node: raw.node || '核心环节',
       stage: raw.stage || '产业链环节',
       path: raw.industryPath || '产业链节点',
@@ -1642,7 +1642,7 @@ window.addEventListener("resize", () => syncDetailExpandables());
       const info = typeof window.WuduCompanyGraph?.overview === 'function'
         ? window.WuduCompanyGraph.overview(CTX.raw)
         : { summary: '', groups: [] };
-      const label = `图谱：${info.summary || '暂未上链'}`;
+      const label = info.summary || '暂未上链';
       graphField.innerHTML = info.groups.length
         ? window.WuduCompanyGraph.trigger(label, '企业所在图谱与环节', info.groups)
         : escapeDetailHtml(label);
