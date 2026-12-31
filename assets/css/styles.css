@@ -2167,8 +2167,10 @@ html, body { overflow-x: hidden; }
 .search-chain-meta b { color: #2c6fb5; font-weight: 700; font-variant-numeric: tabular-nums; }
 .search-chain-side { display: flex; flex: 0 0 auto; align-items: center; margin-left: auto; color: #9babb6; }
 /* 分组头部「查看全部」入口 */
-.search-result-block-head .search-more-link { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; margin-left: 6px; padding: 2px 9px; border: 1px solid #cfe2f0; border-radius: 999px; background: #fff; color: #2c6fb5; font-size: 10.5px; cursor: pointer; transition: border-color .15s, background .15s; }
-.search-result-block-head .search-more-link:hover { border-color: #2c6fb5; background: #f0f7fd; }
+.search-result-block-head .search-more-link, .company-recommend-head .search-more-link { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; margin-left: 6px; padding: 2px 9px; border: 1px solid #cfe2f0; border-radius: 999px; background: #fff; color: #2c6fb5; font-size: 10.5px; cursor: pointer; transition: border-color .15s, background .15s; }
+.search-result-block-head .search-more-link:hover, .company-recommend-head .search-more-link:hover { border-color: #2c6fb5; background: #f0f7fd; }
+/* 某一检索分类无匹配数据时的提示 */
+.search-result-empty { padding: 10px 13px; border: 1px dashed #dce6ee; border-radius: 6px; background: #f8fbfd; color: #93a5b1; font-size: 12px; }
 /* 检索结果二级页 */
 .search-drilldown-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .search-drilldown-back { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; border: 1px solid #d8e4ec; border-radius: 999px; background: #fff; color: #527087; font-size: 11.5px; cursor: pointer; transition: border-color .15s, color .15s; }
@@ -2375,9 +2377,8 @@ body.picker-mode .chain-filter-list { flex: 0 0 auto; min-height: 0; max-height:
 .search-assist-suggest:hover strong, .search-assist-suggest.is-active strong { color: #1d5fa8; }
 .search-assist-hint { display: flex; align-items: flex-start; gap: 6px; flex: 0 0 auto; margin: 0; padding: 9px 12px 10px; border-top: 1px solid #edf2f6; background: #f8fbfd; color: #7d95a8; font-size: 11px; line-height: 1.6; }
 .search-assist-hint .ui-icon { flex: 0 0 auto; margin-top: 2px; color: #93aebf; }
-/* 企业回退联想置顶说明：与「企业」标签同色系，固定展示在列表上方 */
-.search-assist-hint.is-top { border-top: 0; border-bottom: 1px solid #f2e2c4; background: #fdf8ee; color: #8a5a0f; }
-.search-assist-hint.is-top .ui-icon { color: #c88f34; }
+/* 联想模式下三组分类之间加浅色分隔线，与分类标题形成清晰层级 */
+.search-assist-panel[data-mode="suggest"] .search-assist-section + .search-assist-section { margin-top: 0; padding-top: 10px; border-top: 1px solid #edf2f6; }
 
 /* 搜索无直接匹配时：外层壳透明，内部拆成两个独立的白底 + 边框 + 投影卡片 */
 .chain-selector-panel.is-split-result { border-color: transparent; background: transparent; box-shadow: none; }

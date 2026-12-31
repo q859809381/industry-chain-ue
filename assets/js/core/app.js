@@ -1552,7 +1552,7 @@ function syncGraphSearchClear() {
   if (input && button) button.hidden = !input.value.trim();
 }
 
-// Search on the chain card list page filters the cards by chain name, node (level/path) and company name.
+// 检索产业链图谱、产业环节与企业名称（均支持完整关键词与分词匹配），同页展示三类结果
 function runGraphSearch() {
   const query = getSearchText();
   const keywordRaw = ($('#graphSearch')?.value || '').trim();
@@ -1564,14 +1564,15 @@ function runGraphSearch() {
   if (!query) { showToast('已展示全部产业链'); return; }
   const chainCount = $$('#chainPickerGroups .search-chain-item').length;
   const nodeCount = $$('#chainPickerGroups .search-node-item').length;
-  if (!chainCount && !nodeCount) {
-    const companyCount = collectKeywordCompanyHits(query).length;
-    showToast(companyCount ? `未找到匹配的产业图谱或环节，已为你推荐 ${companyCount} 家企业` : `未找到与“${query}”关键词相匹配的产业图谱或产业环节`);
+  const companyCount = $$('#chainPickerGroups .search-company-item').length;
+  if (!chainCount && !nodeCount && !companyCount) {
+    showToast(`未找到与“${keywordRaw}”关键词及分词相匹配的数据`);
     return;
   }
   const parts = [];
   if (chainCount) parts.push(`图谱 ${chainCount} 条`);
   if (nodeCount) parts.push(`环节 ${nodeCount} 个`);
+  if (companyCount) parts.push(`企业 ${companyCount} 家`);
   showToast(`已找到 ${parts.join(' · ')}`);
 }
 
@@ -1772,13 +1773,42 @@ function getChainGroups(queryOverride) {
   return applyGraphAdminOverrides([...systemGroups, ...categoryGroups]);
 }
 
-// 卡片名称中的搜索关键词高亮
-function highlightChainKeyword(name, query) {
-  const text = String(name);
+// 卡片名称中的搜索关键词高亮：完整关键词优先；分词命中时高亮全部命中的分词
+// 企业名称需保留「公司 / 企业」等内容词参与分词与高亮，传 keepContentStopwords = true
+function highlightChainKeyword(name, query, keepContentStopwords = false) {
+  const text = String(name || '');
   if (!query) return escapeHtml(text);
-  const index = text.toLowerCase().indexOf(query);
-  if (index === -1) return escapeHtml(text);
-  return `${escapeHtml(text.slice(0, index))}<mark>${escapeHtml(text.slice(index, index + query.length))}</mark>${escapeHtml(text.slice(index + query.length))}`;
+  const lower = text.toLowerCase();
+  const fullIndex = lower.indexOf(String(query).toLowerCase());
+  const ranges = [];
+  if (fullIndex !== -1) {
+    ranges.push([fullIndex, fullIndex + String(query).length]);
+  } else {
+    splitKeywordSegments(query, keepContentStopwords).forEach((segment) => {
+      let start = 0;
+      while (start < text.length) {
+        const found = lower.indexOf(segment, start);
+        if (found === -1) break;
+        ranges.push([found, found + segment.length]);
+        start = found + segment.length;
+      }
+    });
+  }
+  if (!ranges.length) return escapeHtml(text);
+  ranges.sort((first, second) => first[0] - second[0]);
+  const merged = [];
+  ranges.forEach(([start, end]) => {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  });
+  let result = '';
+  let cursor = 0;
+  merged.forEach(([start, end]) => {
+    result += `${escapeHtml(text.slice(cursor, start))}<mark>${escapeHtml(text.slice(start, end))}</mark>`;
+    cursor = end;
+  });
+  return result + escapeHtml(text.slice(cursor));
 }
 
 // 未接入图谱明细的产业链卡片：按链名确定性生成模拟统计（同链名结果稳定）
@@ -1939,8 +1969,8 @@ function handleChainGroupsScroll() {
   });
 }
 
-/* 搜索结果分三组展示：① 产业图谱（链名命中的产业链卡片）② 产业环节（环节命中的链路列表，点击跳转图谱并打开企业抽屉）③ 企业清单（企业名称命中，分页展示）
- * 主页面每组默认只显示前 SEARCH_PREVIEW_LIMIT 条，点「查看更多」进入二级页看该类型完整结果 */
+/* 搜索结果同页分三组展示：① 产业图谱 ② 产业环节 ③ 企业列表；三类均支持完整关键词与分词匹配，完整命中排在前面
+ * 主页面每组默认只显示前 SEARCH_PREVIEW_LIMIT 条，点「查看全部」进入二级页看该类型完整结果（每页 20 条分页） */
 const SEARCH_COMPANY_PAGE_SIZE = 20;
 const SEARCH_PREVIEW_LIMIT = 5;
 let searchDrilldown = null;
@@ -1970,8 +2000,48 @@ function bindSearchResultPager(container, rowSelector, unitLabel) {
   applyPage();
 }
 
+// 关键词匹配等级：2 = 完整关键词命中，1 = 分词命中，0 = 未命中；保证完整命中的结果排在分词命中之前
+// matchAllSegments=false（图谱 / 环节）：任意一个分词命中即可（OR）
+// matchAllSegments=true（企业）：所有分词均需命中（AND）
+function getKeywordMatchLevel(text, query, segments, matchAllSegments = false) {
+  const lower = String(text || '').toLowerCase();
+  if (!query || !lower) return 0;
+  if (lower.includes(query)) return 2;
+  if (!segments.length) return 0;
+  const matched = matchAllSegments
+    ? segments.every((segment) => lower.includes(segment))
+    : segments.some((segment) => lower.includes(segment));
+  return matched ? 1 : 0;
+}
+
+// 检索结果空态：某一分类完整关键词与分词均未命中时，在该分类标题下展示提示
+function renderSearchEmptyHint(label) {
+  return `<div class="search-result-empty">未找到与关键词及分词匹配的${label}数据</div>`;
+}
+
+// 产业链图谱命中：按链名匹配完整关键词或分词，完整命中优先；同名链去重并保持原展示顺序
+function collectKeywordChainHits(query) {
+  if (!query) return [];
+  const segments = splitKeywordSegments(query);
+  const seen = new Set();
+  const hits = [];
+  getChainGroups('').flatMap((group) => group.entries).forEach((entry) => {
+    const name = entry?.name;
+    if (!name || seen.has(name)) return;
+    const matchLevel = getKeywordMatchLevel(name, query, segments);
+    if (!matchLevel) return;
+    seen.add(name);
+    hits.push({ name, matchLevel, originalOrder: hits.length });
+  });
+  hits.sort((first, second) => (second.matchLevel - first.matchLevel) || (first.originalOrder - second.originalOrder));
+  return hits;
+}
+
+// 环节命中仅判断最终环节名称：二级环节名称（node.name）或细分路径末段（path 最后一段），
+// 一级环节名称、路径前缀与关键词索引均不参与命中，避免链条路径上的文字带出无关环节
 function collectKeywordNodeHits(query) {
   if (!query) return [];
+  const segments = splitKeywordSegments(query);
   const hits = [];
   Object.keys(industryProfiles).forEach((chainName) => {
     const profile = industryProfiles[chainName];
@@ -1979,30 +2049,31 @@ function collectKeywordNodeHits(query) {
     profile.stages.forEach((stage) => {
       stage.nodes.forEach((node) => {
         const paths = Array.isArray(node.paths) ? node.paths : [];
-        const stageHit = String(stage.title || '').toLowerCase().includes(query);
-        const nodeHit = String(node.name).toLowerCase().includes(query);
-        const termsHit = String(node.nodeSearchable || '').toLowerCase().includes(query);
-        const matchedPaths = query ? paths.filter((path) => path.toLowerCase().includes(query)) : [];
+        const nodeLevel = getKeywordMatchLevel(node.name, query, segments);
         const companyCount = new Set(index.companies.filter((company) => company.node === node.name).map((company) => company.name)).size;
         const base = { chainName, stageTitle: stage.title, nodeName: node.name, companyCount };
-        // 二级环节自身（名称 / 一级环节 / 关键词）命中 → 一条环节记录；细分路径命中 → 每条命中路径一条记录
-        if (nodeHit || stageHit || (termsHit && !matchedPaths.length)) {
-          hits.push({ ...base, displayName: node.name, subpath: '', pathCount: paths.length });
+        // 二级环节名称命中 → 一条环节记录；细分路径末段（最终环节名称）命中 → 每条命中路径一条记录
+        if (nodeLevel) {
+          hits.push({ ...base, displayName: node.name, subpath: '', pathCount: paths.length, matchLevel: nodeLevel, originalOrder: hits.length });
         }
-        matchedPaths.forEach((path) => {
-          hits.push({ ...base, displayName: path.split(' > ').slice(-1)[0], subpath: path, pathCount: paths.length });
+        paths.forEach((path) => {
+          const leafName = String(path).split(' > ').slice(-1)[0];
+          const pathLevel = getKeywordMatchLevel(leafName, query, segments);
+          if (!pathLevel) return;
+          hits.push({ ...base, displayName: leafName, subpath: path, pathCount: paths.length, matchLevel: pathLevel, originalOrder: hits.length });
         });
       });
     });
   });
+  hits.sort((first, second) => (second.matchLevel - first.matchLevel) || (first.originalOrder - second.originalOrder));
   return hits;
 }
 
 function buildNodeHitBreadcrumb(hit, query) {
   const parts = [hit.chainName, hit.stageTitle, hit.nodeName];
   if (hit.subpath) parts.push(...hit.subpath.split(' > '));
-  // 链路中与关键词匹配的段做高亮（通常是最末段）
-  return parts.map((part) => String(part).toLowerCase().includes(query) ? highlightChainKeyword(part, query) : escapeHtml(part)).join('<i class="crumb-sep">›</i>');
+  // 仅高亮链路末段（最终环节名称），与命中判定范围保持一致
+  return parts.map((part, index) => index === parts.length - 1 ? highlightChainKeyword(part, query) : escapeHtml(part)).join('<i class="crumb-sep">›</i>');
 }
 
 function renderSearchNodeRow(hit, query) {
@@ -2015,7 +2086,8 @@ function renderSearchMoreLink(type, count, unitLabel) {
 
 function renderSearchNodeBlock(hits, query) {
   const rows = hits.slice(0, SEARCH_PREVIEW_LIMIT).map((hit) => renderSearchNodeRow(hit, query)).join('');
-  return `<div class="search-result-block node-block"><div class="search-result-block-head"><strong>产业环节</strong><small>按产业环节名称命中的产业环节，点击进入所属产业链图谱并查看该环节企业</small><span>${hits.length.toLocaleString('zh-CN')} 个</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('node', hits.length, '个') : ''}</div><div class="search-node-list">${rows}</div></div>`;
+  const body = rows ? `<div class="search-node-list">${rows}</div>` : renderSearchEmptyHint('产业环节');
+  return `<div class="search-result-block node-block"><div class="search-result-block-head"><strong>产业环节</strong><small>按产业环节名称命中的产业环节，点击进入所属产业链图谱并查看该环节企业</small><span>${hits.length.toLocaleString('zh-CN')} 个</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('node', hits.length, '个') : ''}</div>${body}</div>`;
 }
 
 function bindSearchNodeBlock(container) {
@@ -2162,10 +2234,10 @@ function jumpToChainNode(chainName, nodeName, subpath, options = {}) {
 
 /* ===== 搜索框联想浮窗（首页 / 产业图谱共用） =====
  * 第一层：输入框获得焦点（且无输入）时，展示历史搜索关键词 + 历史查看记录（最近 10 条，含产业图谱 / 产业环节）；
- * 第二层：输入关键词时分两步联想——第一步与产业图谱、产业环节联想；第一步无任何命中时，
- *         第二步再与企业名称联想，顺序与点击「查询」后的企业排序完全一致；每步最多展示 10 条。
+ * 第二层：输入关键词时不再分步，同时按「产业图谱 → 产业环节 → 企业列表」分组联想，
+ *         三类与查询结果的匹配、排序口径完全一致，每类最多展示 3 条，无结果则该分类下提示「联想结果为0」。
  * 浮窗挂在 body 下、position: fixed 跟随输入框定位，避免被首页 hero 的 overflow: hidden 裁切。 */
-const SEARCH_ASSIST_LIMIT = 10;
+const SEARCH_ASSIST_LIMIT = 3;
 const SEARCH_ASSIST_KEYWORD_VISIBLE = 8;
 const SEARCH_ASSIST_KIND_LABEL = { chain: '图谱', node: '环节', company: '企业' };
 let searchAssistPanel = null;
@@ -2219,22 +2291,17 @@ function companyHitSubtext(hit) {
 function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
   const text = String(query || '').trim().toLowerCase();
   if (!text) return [];
-  const chainSeen = new Set();
-  const chainItems = [];
-  getChainGroups(text).flatMap((group) => group.entries).forEach((entry) => {
-    if (!entry.name || chainSeen.has(entry.name)) return;
-    chainSeen.add(entry.name);
-    chainItems.push({ type: 'chain', kind: SEARCH_ASSIST_KIND_LABEL.chain, name: entry.name, chain: entry.name });
-  });
-  chainItems.sort((a, b) => (a.name.toLowerCase().indexOf(text) - b.name.toLowerCase().indexOf(text)) || (a.name.length - b.name.length));
+  // 三类联想与检索结果共用同一套匹配与排序，不再分步回退；每类最多 limit 条
+  const chainItems = collectKeywordChainHits(text).slice(0, limit).map((hit) => ({
+    type: 'chain', kind: SEARCH_ASSIST_KIND_LABEL.chain, name: hit.name, chain: hit.name
+  }));
   const nodeSeen = new Set();
-  const nodePrimary = [];
-  const nodeSecondary = [];
-  collectKeywordNodeHits(text).forEach((hit) => {
+  const nodeItems = [];
+  for (const hit of collectKeywordNodeHits(text)) {
     const key = `${hit.chainName}|${hit.nodeName}|${hit.displayName}`;
-    if (nodeSeen.has(key)) return;
+    if (nodeSeen.has(key)) continue;
     nodeSeen.add(key);
-    const item = {
+    nodeItems.push({
       type: 'node',
       kind: SEARCH_ASSIST_KIND_LABEL.node,
       name: hit.displayName,
@@ -2242,23 +2309,17 @@ function collectSearchSuggestions(query, limit = SEARCH_ASSIST_LIMIT) {
       node: hit.nodeName,
       subpath: hit.subpath || '',
       breadcrumb: [hit.chainName, hit.stageTitle, hit.nodeName, ...(hit.subpath ? hit.subpath.split(' > ') : [])].filter(Boolean).join(' › ')
-    };
-    // 环节名称 / 细分路径直接命中优先，其次是一级环节名带出的整组环节
-    const direct = hit.displayName.toLowerCase().includes(text) || (hit.subpath || '').toLowerCase().includes(text);
-    (direct ? nodePrimary : nodeSecondary).push(item);
-  });
-  // 第一步：仅与产业图谱、产业环节联想，最多 10 条
-  const primary = [...chainItems, ...nodePrimary, ...nodeSecondary];
-  if (primary.length) return primary.slice(0, limit);
-  // 第二步：第一步无图谱/环节命中时，回退到企业名称联想；
-  // 直接复用 collectKeywordCompanyHits，保证展示顺序与点击「查询」后的企业排序一致
-  return collectKeywordCompanyHits(text).slice(0, limit).map((hit) => ({
+    });
+    if (nodeItems.length >= limit) break;
+  }
+  const companyItems = collectKeywordCompanyHits(text).slice(0, limit).map((hit) => ({
     type: 'company',
     kind: SEARCH_ASSIST_KIND_LABEL.company,
     name: hit.company.name,
     company: hit.company.name,
     breadcrumb: companyHitSubtext(hit)
   }));
+  return [...chainItems, ...nodeItems, ...companyItems];
 }
 
 function renderSearchAssistHistory() {
@@ -2312,29 +2373,31 @@ function layoutSearchAssistKeywordClear() {
   clearButton.style.top = `${last.offsetTop + (last.offsetHeight - clearButton.offsetHeight) / 2}px`;
 }
 
+const SEARCH_ASSIST_SECTIONS = [
+  { type: 'chain', title: '产业图谱' },
+  { type: 'node', title: '产业环节' },
+  { type: 'company', title: '企业列表' }
+];
+
 function renderSearchAssistSuggestions(query) {
   const text = String(query || '').trim();
   const suggestions = collectSearchSuggestions(text);
   const lower = text.toLowerCase();
   searchAssistItems = [];
-  const listHtml = suggestions.length
-    ? `<div class="search-assist-suggests">${suggestions.map((item) => {
-        searchAssistItems.push({ action: 'suggest', item });
-        const sub = item.type === 'chain' ? '查看产业图谱' : item.breadcrumb;
-        const kindClass = item.type === 'company' ? 'company' : (item.type === 'chain' ? 'chain' : 'node');
-        const kindLabel = SEARCH_ASSIST_KIND_LABEL[item.type] || item.kind;
-        return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'company' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${kindClass}">${kindLabel}</em><strong>${highlightChainKeyword(item.name, lower)}</strong><small>${escapeHtml(sub)}</small></button>`;
-      }).join('')}</div>`
-    : '<div class="search-assist-empty">暂无联想结果，可填写更完整的关键词，或点击「查询」查看完整检索结果</div>';
-  const isCompanyFallback = suggestions.length > 0 && suggestions[0].type === 'company';
-  const hint = isCompanyFallback
-    ? `未匹配到产业图谱或产业环节，已按企业名称联想，最多展示 ${SEARCH_ASSIST_LIMIT} 条，如需全部结果，请执行查询。`
-    : `联想最多展示 ${SEARCH_ASSIST_LIMIT} 条结果，并非全部结果；如需查看更精准的结果，请填写更完整的关键词，或执行查询查看完整内容。`;
-  const hintHtml = `<p class="search-assist-hint${isCompanyFallback ? ' is-top' : ''}"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><span>${hint}</span></p>`;
-  // 企业名称回退联想时把说明放到结果列表顶部，让用户第一眼就看到这是按企业名称匹配的结果
-  return isCompanyFallback
-    ? `${hintHtml}<div class="search-assist-scroll">${listHtml}</div>`
-    : `<div class="search-assist-scroll">${listHtml}</div>${hintHtml}`;
+  const sectionsHtml = SEARCH_ASSIST_SECTIONS.map(({ type, title }) => {
+    const items = suggestions.filter((item) => item.type === type);
+    const bodyHtml = items.length
+      ? `<div class="search-assist-suggests">${items.map((item) => {
+          searchAssistItems.push({ action: 'suggest', item });
+          const sub = item.type === 'chain' ? '查看产业图谱' : item.breadcrumb;
+          const kindLabel = SEARCH_ASSIST_KIND_LABEL[item.type] || item.kind;
+          return `<button class="search-assist-suggest" type="button" role="option" data-assist-index="${searchAssistItems.length - 1}" title="${escapeHtml(item.type === 'company' ? item.name : `${item.name} · ${sub}`)}"><em class="search-assist-kind is-${item.type}">${kindLabel}</em><strong>${highlightChainKeyword(item.name, lower, item.type === 'company')}</strong><small>${escapeHtml(sub)}</small></button>`;
+        }).join('')}</div>`
+      : '<div class="search-assist-empty">联想结果为0</div>';
+    return `<div class="search-assist-section"><div class="search-assist-title">${title}</div>${bodyHtml}</div>`;
+  }).join('');
+  const hintHtml = `<p class="search-assist-hint"><svg class="ui-icon mini"><use href="#icon-info"></use></svg><span>每类联想最多展示 ${SEARCH_ASSIST_LIMIT} 条结果，并非全部结果；如需查看更精准的结果，请填写更完整的关键词，或执行查询查看完整内容。</span></p>`;
+  return `<div class="search-assist-scroll">${sectionsHtml}</div>${hintHtml}`;
 }
 
 function positionSearchAssistPanel() {
@@ -2395,7 +2458,7 @@ function runSearchAssistItem(index) {
     const typed = String(input.value || '').trim();
     if (typed) recordSearchKeyword(typed);
     closeSearchSuggestPanel();
-    // 第二步企业名称联想：点击效果与查询结果中的企业一致，打开企业详情
+    // 企业联想：点击效果与查询结果中的企业一致，打开企业详情
     if (entry.item.type === 'company') {
       openSearchHistoryOrSuggest(entry.item);
       if (input.id !== 'graphSearch') input.value = '';
@@ -2488,30 +2551,36 @@ function companyOperatingLabel(company) {
 // 企业命中按企业聚合：同一企业可能上链多个产业环节、甚至多条产业链，
 // 只出一行并展示全部归属（chainName 仅保留作兼容字段），避免一个企业重复出现多行。
 // 同时并入未上链企业样本（onChain: false），使检索结果能区分上链 / 未上链企业。
-// 排序：① 是否上链（上链优先）→ ② 是否在营（在营优先）→ ③ 演示案例企业置顶 → ④ 原顺序。
+// 分词匹配口径：企业名称需命中全部分词（AND），与图谱 / 环节的任意分词命中（OR）不同。
+// 排序：① 完整关键词命中优先于分词命中 → ② 是否上链（上链优先）→ ③ 是否在营（在营优先）→ ④ 演示案例企业置顶 → ⑤ 原顺序。
 function collectKeywordCompanyHits(query) {
   if (!query) return [];
+  // 企业名称分词保留「公司 / 企业」等内容词，所有分词均需命中（AND）
+  const segments = splitKeywordSegments(query, true);
   const grouped = new Map();
   Object.keys(industryProfiles).forEach((chainName) => {
     const index = getChainSearchIndex(chainName);
     index.companies.forEach((company) => {
-      if (!`${company.name}${company.displayName || ''}`.toLowerCase().includes(query)) return;
-      if (!grouped.has(company.name)) grouped.set(company.name, { company, assignments: [], onChain: true });
+      const matchLevel = getKeywordMatchLevel(`${company.name}${company.displayName || ''}`, query, segments, true);
+      if (!matchLevel) return;
+      if (!grouped.has(company.name)) grouped.set(company.name, { company, assignments: [], onChain: true, matchLevel });
       const entry = grouped.get(company.name);
+      entry.matchLevel = Math.max(entry.matchLevel, matchLevel);
       if (!entry.assignments.some((item) => item.chain === chainName && item.node === company.node)) {
         entry.assignments.push({ chain: chainName, node: company.node });
       }
     });
   });
   offChainCompanies.forEach((company) => {
-    if (!`${company.name}${company.displayName || ''}`.toLowerCase().includes(query)) return;
-    if (grouped.has(company.name)) return;
-    grouped.set(company.name, { company, assignments: [], onChain: false });
+    const matchLevel = getKeywordMatchLevel(`${company.name}${company.displayName || ''}`, query, segments, true);
+    if (!matchLevel || grouped.has(company.name)) return;
+    grouped.set(company.name, { company, assignments: [], onChain: false, matchLevel });
   });
   const hits = Array.from(grouped.values());
   const demoOrder = new Map(demoMultiNodeCompanySpecs.map((spec, index) => [spec.name, index]));
   hits.forEach((hit, index) => { hit.originalOrder = index; });
   hits.sort((first, second) => {
+    if (first.matchLevel !== second.matchLevel) return second.matchLevel - first.matchLevel;
     if (first.onChain !== second.onChain) return first.onChain ? -1 : 1;
     const firstActive = isCompanyActive(first.company);
     const secondActive = isCompanyActive(second.company);
@@ -2543,12 +2612,13 @@ function renderSearchCompanyRow(hit, query) {
     ? renderPopoverTrigger(escapeHtml(`图谱：${graphSummary}`), '企业所在图谱与环节', [], { wide: true, className: 'search-company-graph', groups: graphGroups })
     : `<span class="search-company-graph">图谱：${escapeHtml(graphSummary || '暂未上链')}</span>`;
   const address = companyFullAddress(company) || tidyCompanyAddress(company.registeredAddress);
-  return `<button class="search-company-item" type="button" data-company="${escapeHtml(company.name)}"><span class="search-company-main"><strong class="search-company-name">${highlightChainKeyword(company.name, query)}</strong><span class="search-company-meta"><span class="search-company-tags"><em class="company-recommend-status${statusClass}" title="${escapeHtml(statusTitle)}">${escapeHtml(statusLabel)}</em><em class="company-recommend-chain${chainClass}">${chainLabel}</em></span><i aria-hidden="true"></i>${graphHtml}${address ? `<i aria-hidden="true"></i><span class="search-company-address">${escapeHtml(address)}</span>` : ''}</span></span><span class="search-company-side"><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></span></button>`;
+  return `<button class="search-company-item" type="button" data-company="${escapeHtml(company.name)}"><span class="search-company-main"><strong class="search-company-name">${highlightChainKeyword(company.name, query, true)}</strong><span class="search-company-meta"><span class="search-company-tags"><em class="company-recommend-status${statusClass}" title="${escapeHtml(statusTitle)}">${escapeHtml(statusLabel)}</em><em class="company-recommend-chain${chainClass}">${chainLabel}</em></span><i aria-hidden="true"></i>${graphHtml}${address ? `<i aria-hidden="true"></i><span class="search-company-address">${escapeHtml(address)}</span>` : ''}</span></span><span class="search-company-side"><svg class="ui-icon mini"><use href="#icon-arrow-right"></use></svg></span></button>`;
 }
 
 function renderSearchCompanyBlock(hits, query) {
   const rows = hits.slice(0, SEARCH_PREVIEW_LIMIT).map((hit) => renderSearchCompanyRow(hit, query)).join('');
-  return `<div class="search-result-block company-block"><div class="search-result-block-head"><strong>企业清单</strong><small>按企业名称命中的企业，仅代表名称匹配，点击查看企业详情</small><span>${hits.length.toLocaleString('zh-CN')} 家</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('company', hits.length, '家') : ''}</div><div class="search-company-list">${rows}</div></div>`;
+  const body = rows ? `<div class="search-company-list">${rows}</div>` : renderSearchEmptyHint('企业');
+  return `<div class="search-result-block company-block"><div class="search-result-block-head"><strong>企业列表</strong><small>按企业名称命中的企业，仅代表名称匹配，点击查看企业详情</small><span>${hits.length.toLocaleString('zh-CN')} 家</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('company', hits.length, '家') : ''}</div>${body}</div>`;
 }
 
 function bindSearchCompanyBlock(container) {
@@ -2562,10 +2632,11 @@ function bindSearchCompanyBlock(container) {
 // 分词推荐热词：整体关键词无命中时，把用户输入拆成若干词，分别匹配产业图谱名与产业环节名，
 // 用命中的图谱名 / 环节名作为可点击的推荐检索词，帮助用户一步步缩小查询范围
 const KEYWORD_SPLIT_STOPWORDS = ['产业', '行业', '领域', '企业', '公司', '相关', '项目', '发展', '的', '和', '与', '及', '、', '，', ',', ' '];
-function splitKeywordSegments(query) {
+const KEYWORD_SPLIT_SEPARATORS = ['的', '和', '与', '及', '、', '，', ',', ' '];
+function splitKeywordSegments(query, keepContentStopwords = false) {
   let text = String(query || '').trim().toLowerCase();
   if (!text) return [];
-  KEYWORD_SPLIT_STOPWORDS.forEach((word) => { text = text.split(word).join('|'); });
+  (keepContentStopwords ? KEYWORD_SPLIT_SEPARATORS : KEYWORD_SPLIT_STOPWORDS).forEach((word) => { text = text.split(word).join('|'); });
   // 先按分隔符切，再对仍超过 4 个字的连续串做二分切分，保证「量子科技」能拆出「量子」「科技」
   const rough = text.split('|').map((part) => part.trim()).filter(Boolean);
   const segments = [];
@@ -2580,7 +2651,8 @@ function splitKeywordSegments(query) {
     for (let i = 0; i < chunk.length; i += 2) segments.push(chunk.slice(i, i + 2));
   };
   rough.forEach(pushChunk);
-  return [...new Set(segments.filter((segment) => segment.length >= 2))];
+  // 仅保留含中文的双字及以上分词，避免英文/字母随机切片造成误命中
+  return [...new Set(segments.filter((segment) => segment.length >= 2 && /[\u4e00-\u9fa5]/.test(segment)))];
 }
 
 // 用分词结果匹配产业图谱名与产业环节名，返回建议的检索词（去重、按命中次数排序）
@@ -2647,8 +2719,7 @@ function bindKeywordSuggestions(container) {
   });
 }
 
-// 第二步的企业推荐：以列表行形式展示名称命中的企业，仅在图谱与环节都无结果时出现
-// 复用检索结果企业行（名称、所属图谱、上链 / 未上链标签、经营状态、所在环节、注册地址），每页最多 20 条分页展示
+// 检索结果企业行共用的地址与归属整理
 // 注册地址由「省+市+区」直接拼接，直辖市会出现「上海市上海市黄浦区」这类重复，展示前压成一次
 function tidyCompanyAddress(address) {
   return String(address || '').replace(/(.{2,8}?[省市])\1/g, '$1').replace(/特别行政区/g, '');
@@ -2735,26 +2806,26 @@ window.WuduCompanyGraph = {
   overview: companyGraphOverview,
   trigger: (label, title, groups) => renderPopoverTrigger(escapeHtml(label), title, [], { wide: true, className: 'company-detail-graph', groups })
 };
-function renderCompanyRecommendCards(hits, query) {
-  if (!hits.length) return '';
+// 企业列表：沿用「企业推荐」的标题栏与列表行样式，默认展示前 5 条，超出时显示「查看全部」进入二级页
+function renderCompanyListBlock(hits, query) {
   const onChainTotal = hits.filter((hit) => hit.onChain).length;
   const offChainTotal = hits.length - onChainTotal;
-  const rows = hits.map((hit) => renderSearchCompanyRow(hit, query)).join('');
+  const rows = hits.slice(0, SEARCH_PREVIEW_LIMIT).map((hit) => renderSearchCompanyRow(hit, query)).join('');
   // 计数统一口径：始终给出总数与上链 / 未上链分布
   const countText = `共 ${hits.length.toLocaleString('zh-CN')} 家 · 上链 ${onChainTotal} 家 / 未上链 ${offChainTotal} 家`;
-  return `<div class="company-recommend"><div class="company-recommend-head"><strong>企业推荐</strong><small>按企业名称匹配</small><div class="company-recommend-actions"><span class="company-recommend-count">${countText}</span></div></div><div class="search-company-list">${rows}</div>${hits.length > SEARCH_COMPANY_PAGE_SIZE ? renderSearchPagerMarkup(hits.length, '家') : ''}</div>`;
+  const body = rows ? `<div class="search-company-list">${rows}</div>` : renderSearchEmptyHint('企业');
+  return `<div class="search-result-block company-block"><div class="company-recommend-head"><strong>企业列表</strong><small>按企业名称匹配</small><div class="company-recommend-actions"><span class="company-recommend-count">${countText}</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('company', hits.length, '家') : ''}</div></div>${body}</div>`;
 }
 
-function bindCompanyRecommendCards(container) {
+function bindCompanyListBlock(container) {
   bindSearchCompanyBlock(container);
-  bindSearchResultPager(container, '.search-company-item', '家');
 }
 
 /* 检索结果二级页：查看某一类型的完整结果列表 */
 const SEARCH_DRILLDOWN_META = {
   chain: { label: '产业图谱', desc: '按产业链名称命中的产业链，点击查看产业图谱', unit: '条' },
   node: { label: '产业环节', desc: '按产业环节名称命中的产业环节，点击进入所属产业链图谱并查看该环节企业', unit: '个' },
-  company: { label: '企业清单', desc: '按企业名称命中的企业，仅代表名称匹配，点击查看企业详情', unit: '家' }
+  company: { label: '企业列表', desc: '按企业名称命中的企业，仅代表名称匹配，点击查看企业详情', unit: '家' }
 };
 
 function renderSearchDrilldownPage(groupsContainer, query) {
@@ -2766,7 +2837,7 @@ function renderSearchDrilldownPage(groupsContainer, query) {
   let rowSelector = '';
   let copyDetail = '';
   if (type === 'chain') {
-    const hits = getChainGroups().flatMap((group) => group.entries);
+    const hits = collectKeywordChainHits(query);
     total = hits.length;
     listHtml = `<div class="search-chain-list">${hits.map((entry) => renderSearchChainRow(entry.name, query)).join('')}</div>`;
     rowSelector = '.search-chain-item';
@@ -2786,7 +2857,7 @@ function renderSearchDrilldownPage(groupsContainer, query) {
   }
   // 企业清单二级页头部：与「企业推荐」头部同样的说明与计数（按企业名称匹配 + 上链 / 未上链分布）
   const copyHtml = type === 'company'
-    ? `<strong>${meta.label}检索结果</strong><em class="search-drilldown-badge">按企业名称匹配</em><span>${copyDetail}</span>`
+    ? `<strong>${meta.label}</strong><em class="search-drilldown-badge">按企业名称匹配</em><span>${copyDetail}</span>`
     : `<strong>${meta.label}检索结果</strong><span>关键词“${escapeHtml(keyword)}” · 共 ${total.toLocaleString('zh-CN')} ${meta.unit}</span>`;
   groupsContainer.innerHTML = `<div class="search-drilldown"><div class="search-drilldown-head"><button class="search-drilldown-back" type="button"><svg class="ui-icon mini"><use href="#icon-arrow-left"></use></svg>返回检索结果</button><div class="search-drilldown-copy">${copyHtml}</div></div>${listHtml}${total > SEARCH_COMPANY_PAGE_SIZE ? renderSearchPagerMarkup(total, meta.unit) : ''}</div>`;
   $('.search-drilldown-back', groupsContainer).addEventListener('click', () => {
@@ -2826,7 +2897,8 @@ function renderSearchChainRow(name, query) {
 
 function renderSearchChainBlock(hits, query) {
   const rows = hits.slice(0, SEARCH_PREVIEW_LIMIT).map((entry) => renderSearchChainRow(entry.name, query)).join('');
-  return `<div class="search-result-block graph-block"><div class="search-result-block-head"><strong>产业图谱</strong><small>按产业链名称命中的产业链，点击查看产业图谱</small><span>${hits.length.toLocaleString('zh-CN')} 条</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('chain', hits.length, '条') : ''}</div><div class="search-chain-list">${rows}</div></div>`;
+  const body = rows ? `<div class="search-chain-list">${rows}</div>` : renderSearchEmptyHint('产业图谱');
+  return `<div class="search-result-block graph-block"><div class="search-result-block-head"><strong>产业图谱</strong><small>按产业链名称命中的产业链，点击查看产业图谱</small><span>${hits.length.toLocaleString('zh-CN')} 条</span>${hits.length > SEARCH_PREVIEW_LIMIT ? renderSearchMoreLink('chain', hits.length, '条') : ''}</div>${body}</div>`;
 }
 
 function bindSearchChainBlock(container) {
@@ -2853,29 +2925,21 @@ function renderChainPicker(profile) {
     const query = getSearchText();
     // 关键词变化后不作停留在二级页
     if (searchDrilldown && searchDrilldown.query !== query) searchDrilldown = null;
-    // 两步检索：第一步只匹配产业图谱（链名）与产业环节；两步都无结果时才在第二步回退到企业检索
-    const nodeHits = query ? collectKeywordNodeHits(query) : [];
-    const chainHits = query ? groups.flatMap((group) => group.entries) : [];
-    const graphStageMatches = chainHits.length > 0 || nodeHits.length > 0;
     if (query && searchDrilldown) {
-      // 二级页：某一类型检索结果的完整列表（含第二步企业推荐点「查看全部」进入的企业清单页）
+      // 二级页：某一类型检索结果的完整列表
       renderSearchDrilldownPage(groupsContainer, query);
-    } else if (query && !graphStageMatches) {
-      // 第二步：图谱与环节均无命中 → 空态提示左对齐紧凑展示，并给出匹配企业列表推荐（无匹配则不展示）
-      const keyword = ($('#graphSearch')?.value || '').trim();
-      const companyHits = collectKeywordCompanyHits(query);
-      const suggestionHtml = renderKeywordSuggestions(query);
-      const emptyCopy = `<strong>未找到与“${escapeHtml(keyword)}”直接匹配的产业链或产业环节${suggestionHtml ? '，以下为部分关键词匹配的产业环节，您可以继续查看。' : ''}</strong>`;
-      $('#chainSelectorPanel')?.classList.add('is-split-result');
-      const companyHtml = renderCompanyRecommendCards(companyHits, query);
-      groupsContainer.innerHTML = `<div class="search-result-card"><div class="chain-picker-empty">${emptyCopy}</div>${suggestionHtml}</div>` + (companyHtml ? `<div class="search-result-card">${companyHtml}</div>` : '');
-      bindKeywordSuggestions(groupsContainer);
-      bindCompanyRecommendCards(groupsContainer);
     } else if (query) {
-      // 第一步：仅产业图谱 + 产业环节两组平铺，每组默认展示前 5 条，「查看全部」进入二级页
-      groupsContainer.innerHTML = `${chainHits.length ? renderSearchChainBlock(chainHits, query) : ''}${nodeHits.length ? renderSearchNodeBlock(nodeHits, query) : ''}`;
+      // 同页依次展示产业图谱、产业环节、企业列表；三类均支持完整关键词与分词匹配，完整命中排在前面
+      // 每类默认展示前 5 条，超出显示「查看全部」进入二级页；某类无匹配时在该分类标题下给出提示
+      const chainHits = collectKeywordChainHits(query);
+      const nodeHits = collectKeywordNodeHits(query);
+      const companyHits = collectKeywordCompanyHits(query);
+      groupsContainer.innerHTML = renderSearchChainBlock(chainHits, query)
+        + renderSearchNodeBlock(nodeHits, query)
+        + renderCompanyListBlock(companyHits, query);
       bindSearchChainBlock(groupsContainer);
-      if (nodeHits.length) bindSearchNodeBlock(groupsContainer);
+      bindSearchNodeBlock(groupsContainer);
+      bindCompanyListBlock(groupsContainer);
       bindSearchMoreLinks(groupsContainer);
     } else {
       groupsContainer.innerHTML = groups.map((group) => {
